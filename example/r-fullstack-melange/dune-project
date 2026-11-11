@@ -1,2 +1,4 @@
 (lang dune 3.8)
 (using melange 0.1)
+(formatting
+ (enabled_for dune ocaml))
