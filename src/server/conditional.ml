@@ -3,14 +3,10 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 module Formats = Dream_pure.Formats
 module Message = Dream_pure.Message
 module Status = Dream_pure.Status
 module Stream = Dream_pure.Stream
-
-
 
 (* Conditional-request handling for [Dream.static], shared by the Unix and
    MirageOS backends. It evaluates the request's preconditions against whatever
@@ -35,16 +31,20 @@ let parse_entity_tags value =
     c = '\x21' || (c >= '\x23' && c <= '\x7E') || Char.code c >= 0x80
   in
   let rec skip_ows index =
-    if index < length && is_ows value.[index] then skip_ows (index + 1)
-    else index
+    if index < length && is_ows value.[index] then
+      skip_ows (index + 1)
+    else
+      index
   in
   (* Parses one entity-tag at [index]. Returns whether it is weak, the quoted
      opaque tag, and the index just past its closing quote. *)
   let parse_tag index =
     let weak, index =
       if index + 1 < length && value.[index] = 'W' && value.[index + 1] = '/'
-      then true, index + 2
-      else false, index
+      then
+        (true, index + 2)
+      else
+        (false, index)
     in
     if index >= length || value.[index] <> '"' then
       None
@@ -71,14 +71,16 @@ let parse_entity_tags value =
     else if value.[index] = ',' then
       parse_list tags (index + 1)
     else
-      match parse_tag index with
+      match
+        parse_tag index
+      with
       | None -> None
       | Some (tag, next) ->
         let after = skip_ows next in
         if after < length && value.[after] <> ',' then
           None
         else
-          parse_list (tag::tags) after
+          parse_list (tag :: tags) after
   in
   parse_list [] 0
 
@@ -91,10 +93,10 @@ let entity_tag_condition request name =
   match header request name with
   | None -> `Absent
   | Some "*" -> `Any
-  | Some value ->
+  | Some value -> (
     match parse_entity_tags value with
     | Some tags -> `Tags tags
-    | None -> `Malformed
+    | None -> `Malformed)
 
 let http_date request name =
   Option.bind (header request name) Formats.from_http_date
@@ -114,18 +116,18 @@ let evaluate request response =
   let etag =
     match Message.header response "ETag" with
     | None -> None
-    | Some value ->
+    | Some value -> (
       match parse_entity_tags (String.trim value) with
       | Some [tag] -> Some tag
-      | _ -> None
+      | _ -> None)
   in
   let last_modified =
     Option.bind (Message.header response "Last-Modified") (fun value ->
-      Formats.from_http_date (String.trim value))
+        Formats.from_http_date (String.trim value))
   in
   let strong_match (weak, opaque) =
     match etag with
-    | Some (false, etag) -> not weak && opaque = etag
+    | Some (false, etag) -> (not weak) && opaque = etag
     | _ -> false
   in
   let weak_match (_, opaque) =
@@ -144,24 +146,23 @@ let evaluate request response =
     | `Any -> false
     | `Tags tags -> not (List.exists strong_match tags)
     | `Malformed -> true
-    | `Absent ->
-      match http_date request "If-Unmodified-Since", last_modified with
+    | `Absent -> (
+      match (http_date request "If-Unmodified-Since", last_modified) with
       | Some date, Some _ -> modified_since date
-      | _ -> false
+      | _ -> false)
   in
   if precondition_failed then
     `Precondition_failed
-  else
-    (* Steps 3 and 4: If-None-Match, or else If-Modified-Since. *)
+  else (* Steps 3 and 4: If-None-Match, or else If-Modified-Since. *)
     let not_modified =
       match entity_tag_condition request "If-None-Match" with
       | `Any -> true
       | `Tags tags -> List.exists weak_match tags
       | `Malformed -> false
-      | `Absent ->
-        match http_date request "If-Modified-Since", last_modified with
+      | `Absent -> (
+        match (http_date request "If-Modified-Since", last_modified) with
         | Some date, Some _ -> not (modified_since date)
-        | _ -> false
+        | _ -> false)
     in
     if not_modified then `Not_modified else `Proceed
 
@@ -171,15 +172,17 @@ let evaluate request response =
    original body is closed, since a custom loader may have given it a streamed
    body that would otherwise be left open. *)
 let not_modified response =
-  let allowed = [
-    "cache-control";
-    "content-location";
-    "date";
-    "etag";
-    "expires";
-    "last-modified";
-    "vary";
-  ] in
+  let allowed =
+    [
+      "cache-control";
+      "content-location";
+      "date";
+      "etag";
+      "expires";
+      "last-modified";
+      "vary";
+    ]
+  in
   let is_allowed (name, _) = List.mem (String.lowercase_ascii name) allowed in
   let headers = List.filter is_allowed (Message.all_headers response) in
   let%lwt () = Message.close (Message.client_stream response) in
@@ -195,7 +198,9 @@ let respond request response =
   if not (Status.is_successful (Message.status response)) then
     Lwt.return response
   else
-    match evaluate request response with
+    match
+      evaluate request response
+    with
     | `Proceed -> Lwt.return response
     | `Not_modified -> not_modified response
     | `Precondition_failed -> precondition_failed response
