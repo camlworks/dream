@@ -141,8 +141,11 @@ let validator_loader headers _local_root _path _request =
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ~last_modified headers =
-  let validators = ["Last-Modified", last_modified] in
+let conditional ?etag ~last_modified headers =
+  let validators =
+    (match etag with None -> [] | Some e -> ["ETag", e]) @
+    ["Last-Modified", last_modified]
+  in
   let app =
     Dream.router [
       Dream.get "/static/**"
@@ -173,7 +176,7 @@ let%expect_test _ =
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 (* Origin: not from an upstream suite; added for Dream. An exact match, two
    identical invalid strings that must not count as dates, the same date in
-   RFC 850 and asctime formats, and a lowercase date *)
+   RFC 850 and asctime formats, and a lowercase date. *)
 let%expect_test _ =
   conditional ~last_modified:lm0 ["If-Modified-Since", lm0];
   conditional ~last_modified:"foo" ["If-Modified-Since", "foo"];
@@ -211,6 +214,29 @@ let%expect_test _ =
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00"
     200  If-Modified-Since: "Friday, 31-Dec-99 23:59:59 GMT"
     304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:01 GMT" |}]
+
+(* Origin: not from an upstream suite; added for Dream. An If-None-Match with
+   no entity-tags (empty, blank, or only a comma), and an If-None-Match with no
+   ETag in the response, each with a matching If-Modified-Since. Go's
+   checkIfNoneMatch and Starlette's is_not_modified (in their code, not their
+   tests) treat a header with no entity-tags as absent. *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", ""; "If-Modified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", " "; "If-Modified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", ","; "If-Modified-Since", lm0];
+  conditional ~last_modified:lm0
+    ["If-None-Match", "\"foo\""; "If-Modified-Since", lm0];
+  [%expect {|
+    200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: " ", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+  (* Expected: 304 for the first three, where If-Modified-Since should apply.
+     An If-None-Match with no entity-tags counts as present today, so it
+     disables If-Modified-Since. *)
 
 
 (* Dream.from_filesystem, in a temporary directory. *)
