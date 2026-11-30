@@ -36,14 +36,13 @@ let from_base64url string =
 let from_cookie s =
   s
   |> String.split_on_char ';'
-  |> List.fold_left (fun pairs pair ->
+  |> List.filter_map (fun pair ->
     match String.index_opt pair '=' with
-    | None -> pairs
+    | None -> None
     | Some i ->
       let name = String.sub pair 0 i in
       let value = String.sub pair (i + 1) (String.length pair - i - 1) in
-      (String.trim name, String.trim value)::pairs) []
-  |> List.rev
+      Some (String.trim name, String.trim value))
 (* Note: found ocaml-cookie and http-cookie libraries, but they appear to have
    equivalent code for parsing Cookie: headers, so there is no point in using
    them yet, especially as they have stringent OCaml version constraints for
