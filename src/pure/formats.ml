@@ -29,7 +29,7 @@ let from_base64url string =
 
 
 
-(* The pairs are returned in header order, so [Dream.cookie] returns the first
+(* The pairs are returned in their original order, so [Dream.cookie] returns the first
    of duplicate names. *)
 let from_cookie s =
   let pairs =
