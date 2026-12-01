@@ -26,16 +26,16 @@ let%expect_test _ =
   parse "a;c=d";
   [%expect {|
     []
-    []
-    []
+    [""="a"]
+    [""="a"]
     ["a"="b"]
     ["a"="b"]
     ["a"="\"b\""]
     ["a"="b"; "c"="d"]
     ["a"="b"; "c"="d"]
     ["a"="b"; "c"="d"]
-    ["a"="b"]
-    ["c"="d"] |}]
+    ["a"="b"; ""="c"]
+    [""="a"; "c"="d"] |}]
 
 let show =
   Printf.printf "%S\n"
@@ -175,21 +175,22 @@ let%expect_test _ =
     ["a"="b=c"; "d"="e"]
     ["key"="xxx="] |}]
 
-(* Origin: not from an upstream suite; added for Dream. Werkzeug drops
-   "==__Host-eq=bad" as a guard against cookie prefix spoofing
-   (test_parse_cookie, L380, at
-   https://github.com/pallets/werkzeug/blob/0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f/tests/test_http.py#L380).
-   Whatever the split, such a piece must not yield a cookie named
-   "__Host-eq". *)
+(* Origin: not from an upstream suite; added for Dream. RFC 10025 §5.6 and
+   §5.7 support nameless cookies, so a piece like "==__Host-eq=bad" or
+   "=__Host-eq=bad" yields the empty name, never "__Host-eq". A cookie with
+   both an empty name and an empty value is dropped. *)
 let%expect_test _ =
   parse "==__Host-eq=bad";
   parse "=__Host-eq=bad";
+  parse " =__Host-eq=bad";
+  parse "=";
   parse "==__Host-eq=bad; __Host-eq=good";
   [%expect {|
     [""="=__Host-eq=bad"]
     [""="__Host-eq=bad"]
+    [""="__Host-eq=bad"]
+    []
     [""="=__Host-eq=bad"; "__Host-eq"="good"] |}]
-  (* A piece with a leading '=' has the empty name, never "__Host-eq". *)
 
 (* Cookies are returned in header order, so Dream.cookie returns the first of
    duplicate names, as its documentation says. *)
@@ -219,5 +220,5 @@ let%expect_test _ =
   parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
   parse "spam=ham; duck=mallard; ; ";
   [%expect {|
-    ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
+    ["first"="IamTheFirst"; "a"="1"; ""="oops"; "a"="2"; "second"="andMeTwo"]
     ["spam"="ham"; "duck"="mallard"] |}]

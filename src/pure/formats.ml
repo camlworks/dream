@@ -30,19 +30,27 @@ let from_base64url string =
 
 
 (* Each pair is split at its first '=', so a value may contain '='
-   ("keebler=E=mc2"). A piece with no '=' is dropped. The pairs are returned
-   in their original order, so [Dream.cookie] returns the first of duplicate
-   names. *)
+   ("keebler=E=mc2"). A piece with no '=' is a nameless cookie, whose value is
+   the whole piece (RFC 10025 §5.6, §5.8.3). A piece whose name and value are
+   both empty is dropped. The pairs are returned in their original order. *)
 let from_cookie s =
   s
   |> String.split_on_char ';'
   |> List.filter_map (fun pair ->
     match String.index_opt pair '=' with
-    | None -> None
+    | None ->
+      let value = String.trim pair in
+      if value = "" then
+        None
+      else
+        Some ("", value)
     | Some i ->
-      let name = String.sub pair 0 i in
-      let value = String.sub pair (i + 1) (String.length pair - i - 1) in
-      Some (String.trim name, String.trim value))
+      let name = String.trim (String.sub pair 0 i) in
+      let value = String.trim (String.sub pair (i + 1) (String.length pair - i - 1)) in
+      if name = "" && value = "" then
+        None
+      else
+        Some (name, value))
 (* Note: found ocaml-cookie and http-cookie libraries, but they appear to have
    equivalent code for parsing Cookie: headers, so there is no point in using
    them yet, especially as they have stringent OCaml version constraints for

@@ -2008,10 +2008,10 @@ module Make
 
   val from_cookie : string -> (string * string) list
   (** Converts a [Cookie:] header value to key-value pairs. See
-      {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.2.1}
-      RFC 6265bis §4.2.1}. Each pair is split at its first [=], so values
-      may contain [=]; a piece without [=] is dropped. Does not apply any
-      decoding to names and values. *)
+      {{:https://www.rfc-editor.org/authors/rfc10025.html} RFC 10025}. The name
+      is everything up to the first [=], if it exists, and empty otherwise; the
+      value is the rest. So a value may contain [=]. Does not apply any decoding
+      to names and values. *)
 
   val to_set_cookie :
     ?expires:float ->
