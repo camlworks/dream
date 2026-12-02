@@ -150,6 +150,47 @@ let%expect_test _ =
 
 
 
+(* A cookie value may contain '='. *)
+
+(* Origin: CPython Lib/test/test_http_cookies.py, test_basic (L26), at
+   https://github.com/python/cpython/blob/59829477e0b03008c23e6901d655a1e9b0bb2c62/Lib/test/test_http_cookies.py#L26
+   and jshttp/cookie src/parse-cookie.spec.ts, "should URL-decode values"
+   (L41), at
+   https://github.com/jshttp/cookie/blob/a437ef03993af559900010f62c294647589c29db/src/parse-cookie.spec.ts#L41 *)
+let%expect_test _ =
+  parse "keebler=E=mc2";
+  parse "foo=\"bar=123456789&name=Magic+Mouse\"";
+  [%expect {|
+    ["keebler"="E=mc2"]
+    ["foo"="\"bar=123456789&name=Magic+Mouse\""] |}]
+
+(* Origin: not from an upstream suite; added for Dream. Both sources above
+   split each pair at its first '=' only. *)
+let%expect_test _ =
+  parse "tok=YWJj==";
+  parse "a=b=c; d=e";
+  Dream.to_set_cookie "key" "xxx=" |> parse;
+  [%expect {|
+    ["tok"="YWJj=="]
+    ["a"="b=c"; "d"="e"]
+    ["key"="xxx="] |}]
+
+(* Origin: not from an upstream suite; added for Dream. Dream ignores cookies
+   without a name. Pieces such as "==__Host-eq=bad", "=__Host-eq=bad", and
+   "=" are dropped. *)
+let%expect_test _ =
+  parse "==__Host-eq=bad";
+  parse "=__Host-eq=bad";
+  parse " =__Host-eq=bad";
+  parse "=";
+  parse "==__Host-eq=bad; __Host-eq=good";
+  [%expect {|
+    []
+    []
+    []
+    []
+    ["__Host-eq"="good"] |}]
+
 (* Cookies are returned in header order, so Dream.cookie returns the first of
    duplicate names, as its documentation says. *)
 
