@@ -95,3 +95,39 @@ let%expect_test _ =
   |> print_endline;
   [%expect {|
     __Host-c=v; Path=/; Secure; HttpOnly; SameSite=Lax |}]
+
+
+
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1). Without a
+   prefix, Dream.set_cookie and Dream.drop_cookie pass the name through, so an
+   empty name gives a nameless cookie. With a prefix, the name is the prefix.
+   See #489. *)
+
+let set_cookie_or_exn f =
+  let request = Dream.request "" in
+  let response = Dream.response "" in
+  match f response request with
+  | () ->
+    Dream.header response "Set-Cookie"
+    |> Option.value ~default:"<none>"
+    |> print_endline
+  | exception Invalid_argument message ->
+    Printf.printf "Invalid_argument %S\n" message
+
+(* Origin: not from an upstream suite; added for Dream. *)
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~prefix:None response request "" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false response request "" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.drop_cookie response request "");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~prefix:(Some `Host) response request
+      "" "v");
+  [%expect {|
+    =v; Path=/; HttpOnly; SameSite=Lax
+    =v; Path=/; HttpOnly; SameSite=Lax
+    =; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Lax
+    __Host-=v; Path=/; HttpOnly; SameSite=Lax
+    |}]
