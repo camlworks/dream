@@ -66,9 +66,9 @@ let%expect_test _ =
   show_or_exn (fun () -> Dream.to_set_cookie "" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "" "b" ~secure:true);
   [%expect {|
-    "="
-    "=b"
-    "=b; Secure"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     |}]
 
 let day = 60. *. 60. *. 24.

@@ -126,8 +126,8 @@ let%expect_test _ =
     Dream.set_cookie ~encrypt:false ~prefix:(Some `Host) response request
       "" "v");
   [%expect {|
-    =v; Path=/; HttpOnly; SameSite=Lax
-    =v; Path=/; HttpOnly; SameSite=Lax
-    =; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     __Host-=v; Path=/; HttpOnly; SameSite=Lax
     |}]
