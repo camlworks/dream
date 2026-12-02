@@ -2442,9 +2442,7 @@ val from_cookie : string -> (string * string) list
 (** Converts a [Cookie:] header value to key-value pairs. See
     {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.2.1}
     RFC 10025 §4.2.1}. Each pair is split at its first [=], so a value may
-    contain [=]. A pair without [=] is returned with the empty name: §4.2.1
-    does not allow it, but browsers send nameless cookies this way
-    ({{:https://www.rfc-editor.org/rfc/rfc10025#section-5.8.3} §5.8.3}).
+    contain [=]. A pair without [=], or with an empty name, is ignored.
     Does not apply any decoding to names and values. *)
 
 val to_set_cookie :

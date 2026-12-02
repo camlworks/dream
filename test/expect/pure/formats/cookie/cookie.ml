@@ -175,9 +175,9 @@ let%expect_test _ =
     ["a"="b=c"; "d"="e"]
     ["key"="xxx="] |}]
 
-(* Origin: not from an upstream suite; added for Dream. Dream does not parse
-   nameless cookies. Pieces with no name, such as "==__Host-eq=bad",
-   "=__Host-eq=bad", and "=", are dropped. *)
+(* Origin: not from an upstream suite; added for Dream. Dream ignores cookies
+   without a name. Pieces such as "==__Host-eq=bad", "=__Host-eq=bad", and
+   "=" are dropped. *)
 let%expect_test _ =
   parse "==__Host-eq=bad";
   parse "=__Host-eq=bad";
