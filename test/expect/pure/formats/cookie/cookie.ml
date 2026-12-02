@@ -26,16 +26,16 @@ let%expect_test _ =
   parse "a;c=d";
   [%expect {|
     []
-    [""="a"]
-    [""="a"]
+    []
+    []
     ["a"="b"]
     ["a"="b"]
     ["a"="\"b\""]
     ["a"="b"; "c"="d"]
     ["a"="b"; "c"="d"]
     ["a"="b"; "c"="d"]
-    ["a"="b"; ""="c"]
-    [""="a"; "c"="d"] |}]
+    ["a"="b"]
+    ["c"="d"] |}]
 
 let show =
   Printf.printf "%S\n"
@@ -175,12 +175,9 @@ let%expect_test _ =
     ["a"="b=c"; "d"="e"]
     ["key"="xxx="] |}]
 
-(* Origin: not from an upstream suite; added for Dream. A piece like
-   "==__Host-eq=bad" or "=__Host-eq=bad" yields the empty name, never
-   "__Host-eq", so it cannot pose as a __Host- cookie. Browsers send nameless
-   cookies as bare values (RFC 10025 §5.8.3 step 6), and refuse to store one
-   whose value starts with "__Host-" (§5.7 step 22). A cookie with both an
-   empty name and an empty value is dropped. *)
+(* Origin: not from an upstream suite; added for Dream. Dream does not parse
+   nameless cookies. Pieces with no name, such as "==__Host-eq=bad",
+   "=__Host-eq=bad", and "=", are dropped. *)
 let%expect_test _ =
   parse "==__Host-eq=bad";
   parse "=__Host-eq=bad";
@@ -188,11 +185,11 @@ let%expect_test _ =
   parse "=";
   parse "==__Host-eq=bad; __Host-eq=good";
   [%expect {|
-    [""="=__Host-eq=bad"]
-    [""="__Host-eq=bad"]
-    [""="__Host-eq=bad"]
     []
-    [""="=__Host-eq=bad"; "__Host-eq"="good"] |}]
+    []
+    []
+    []
+    ["__Host-eq"="good"] |}]
 
 (* Cookies are returned in header order, so Dream.cookie returns the first of
    duplicate names, as its documentation says. *)
@@ -222,5 +219,5 @@ let%expect_test _ =
   parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
   parse "spam=ham; duck=mallard; ; ";
   [%expect {|
-    ["first"="IamTheFirst"; "a"="1"; ""="oops"; "a"="2"; "second"="andMeTwo"]
+    ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
     ["spam"="ham"; "duck"="mallard"] |}]

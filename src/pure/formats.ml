@@ -30,27 +30,19 @@ let from_base64url string =
 
 
 (* Each pair is split at its first '=', so a value may contain '='
-   ("keebler=E=mc2"). A piece with no '=' is returned with the empty name and
-   the whole piece as its value. The Cookie: grammar (RFC 10025 §4.2.1) does
-   not allow such a piece, but browsers send a nameless cookie this way
-   (§5.8.3 step 6), so accepting it is leniency, not a requirement. A piece
-   whose name and value are both empty is dropped. The pairs are returned in
-   their original order. *)
+   ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
+   named cookie and is dropped. The pairs are returned in their original
+   order. *)
 let from_cookie s =
   s
   |> String.split_on_char ';'
   |> List.filter_map (fun pair ->
     match String.index_opt pair '=' with
-    | None ->
-      let value = String.trim pair in
-      if value = "" then
-        None
-      else
-        Some ("", value)
+    | None -> None
     | Some i ->
       let name = String.trim (String.sub pair 0 i) in
       let value = String.trim (String.sub pair (i + 1) (String.length pair - i - 1)) in
-      if name = "" && value = "" then
+      if name = "" then
         None
       else
         Some (name, value))
