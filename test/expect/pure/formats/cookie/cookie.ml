@@ -175,10 +175,12 @@ let%expect_test _ =
     ["a"="b=c"; "d"="e"]
     ["key"="xxx="] |}]
 
-(* Origin: not from an upstream suite; added for Dream. RFC 10025 §5.6 and
-   §5.7 support nameless cookies, so a piece like "==__Host-eq=bad" or
-   "=__Host-eq=bad" yields the empty name, never "__Host-eq". A cookie with
-   both an empty name and an empty value is dropped. *)
+(* Origin: not from an upstream suite; added for Dream. A piece like
+   "==__Host-eq=bad" or "=__Host-eq=bad" yields the empty name, never
+   "__Host-eq", so it cannot pose as a __Host- cookie. Browsers send nameless
+   cookies as bare values (RFC 10025 §5.8.3 step 6), and refuse to store one
+   whose value starts with "__Host-" (§5.7 step 22). A cookie with both an
+   empty name and an empty value is dropped. *)
 let%expect_test _ =
   parse "==__Host-eq=bad";
   parse "=__Host-eq=bad";

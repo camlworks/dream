@@ -30,9 +30,12 @@ let from_base64url string =
 
 
 (* Each pair is split at its first '=', so a value may contain '='
-   ("keebler=E=mc2"). A piece with no '=' is a nameless cookie, whose value is
-   the whole piece (RFC 10025 §5.6, §5.8.3). A piece whose name and value are
-   both empty is dropped. The pairs are returned in their original order. *)
+   ("keebler=E=mc2"). A piece with no '=' is returned with the empty name and
+   the whole piece as its value. The Cookie: grammar (RFC 10025 §4.2.1) does
+   not allow such a piece, but browsers send a nameless cookie this way
+   (§5.8.3 step 6), so accepting it is leniency, not a requirement. A piece
+   whose name and value are both empty is dropped. The pairs are returned in
+   their original order. *)
 let from_cookie s =
   s
   |> String.split_on_char ';'
