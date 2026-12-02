@@ -40,17 +40,6 @@ let%expect_test _ =
 let show =
   Printf.printf "%S\n"
 
-let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b";
-  show @@ Dream.to_set_cookie "a" "";
-  show @@ Dream.to_set_cookie "=" "=";
-  show @@ Dream.to_set_cookie ";" ";";
-  [%expect {|
-    "a=b"
-    "a="
-    "==="
-    ";=;" |}]
-
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): browsers may
    serialize them unpredictably (§5.8.3 step 6). See #489 and #476. *)
 
@@ -60,16 +49,22 @@ let show_or_exn f =
   | exception Invalid_argument message ->
     Printf.printf "Invalid_argument %S\n" message
 
-(* Origin: not from an upstream suite; added for Dream. *)
 let%expect_test _ =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "" "");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "");
   show_or_exn (fun () -> Dream.to_set_cookie "" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "=" "=");
+  show_or_exn (fun () -> Dream.to_set_cookie ";" ";");
   [%expect {|
+    "a=b"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    "a="
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
-    Invalid_argument "Dream.to_set_cookie: empty cookie name"
-    |}]
+    "==="
+    ";=;" |}]
 
 let day = 60. *. 60. *. 24.
 let month = day *. 30.
