@@ -98,8 +98,14 @@ let to_http_date seconds =
 
 
 
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
+   sends one back as its bare value, which can then be read as another cookie
+   (§5.8.3 step 6). *)
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
 
   let expires =
     match Option.bind expires to_http_date with

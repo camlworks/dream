@@ -40,18 +40,29 @@ let%expect_test _ =
 let show =
   Printf.printf "%S\n"
 
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): browsers may
+   serialize them unpredictably (§5.8.3 step 6). See #489 and #476. *)
+
+let show_or_exn f =
+  match f () with
+  | header -> show header
+  | exception Invalid_argument message ->
+    Printf.printf "Invalid_argument %S\n" message
+
 let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b";
-  show @@ Dream.to_set_cookie "" "";
-  show @@ Dream.to_set_cookie "a" "";
-  show @@ Dream.to_set_cookie "" "b";
-  show @@ Dream.to_set_cookie "=" "=";
-  show @@ Dream.to_set_cookie ";" ";";
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "=" "=");
+  show_or_exn (fun () -> Dream.to_set_cookie ";" ";");
   [%expect {|
     "a=b"
-    "="
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "a="
-    "=b"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "==="
     ";=;" |}]
 
