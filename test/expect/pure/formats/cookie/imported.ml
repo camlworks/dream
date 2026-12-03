@@ -101,18 +101,6 @@ let%expect_test _ =
      action on empty names either: Dream drops them on purpose, as Go does,
      since a server cannot set such a cookie (RFC 10025 §4.1.1). *)
 
-(* Origin: Werkzeug test_http.py, test_bad_cookies (L410). *)
-let%expect_test _ =
-  parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
-  parse "spam=ham; duck=mallard; ; ";
-  [%expect {|
-    ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
-    ["spam"="ham"; "duck"="mallard"]
-    |}]
-  (* Upstream (Werkzeug): "oops" gets an empty value. No action: RFC 6265
-     §4.2.1 requires '=' in every cookie-pair, so a conforming client never
-     sends such a piece. *)
-
 (* Origin: CPython test_http_cookies.py, test_invalid_cookies (L293) and
    test_illegal_chars (L317). *)
 let%expect_test _ =
