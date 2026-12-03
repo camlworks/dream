@@ -44,8 +44,9 @@ let%expect_test _ =
   parse "Cookie-1=\"v$1\"; c2=\"v2\"";
   parse "Cookie-1=\"v$1\"; c2=v2;";
   [%expect {|
-    ["c2"="\"v2\""; "Cookie-1"="\"v$1\""]
-    ["c2"="v2"; "Cookie-1"="\"v$1\""] |}]
+    ["Cookie-1"="\"v$1\""; "c2"="\"v2\""]
+    ["Cookie-1"="\"v$1\""; "c2"="v2"]
+    |}]
   (* Upstream (Go): quotes around values are stripped. *)
 
 (* Origin: Go cookie_test.go, TestParseCookie (L782) and readCookiesTests
@@ -58,7 +59,7 @@ let%expect_test _ =
 (* Origin: CPython test_http_cookies.py, test_unquote (L110). *)
 let%expect_test _ =
   parse "a=\"b=\\\"\"";
-  [%expect {| [] |}]
+  [%expect {| ["a"="\"b=\\\"\""] |}]
   (* Upstream (CPython): a="b=\"" once unquoted. *)
 
 (* Origin: Werkzeug test_http.py, test_parse_cookie (L380). *)
@@ -67,13 +68,13 @@ let%expect_test _ =
     "dismiss-top=6; CP=null*; PHPSESSID=0a539d42abc001cdc762809248d4beed;\
      a=42; b=\"\\\";\"; ; fo234{=bar;blub=Blah; \"__Secure-c\"=d;\
      ==__Host-eq=bad;__Host-eq=good;";
-  [%expect {| ["__Host-eq"="good"; "\"__Secure-c\""="d"; "blub"="Blah"; "fo234{"="bar"; "b"="\"\\\""; "a"="42"; "PHPSESSID"="0a539d42abc001cdc762809248d4beed"; "CP"="null*"; "dismiss-top"="6"] |}]
+  [%expect {| ["dismiss-top"="6"; "CP"="null*"; "PHPSESSID"="0a539d42abc001cdc762809248d4beed"; "a"="42"; "b"="\"\\\""; "fo234{"="bar"; "blub"="Blah"; "\"__Secure-c\""="d"; "__Host-eq"="good"] |}]
   (* Upstream (Werkzeug): the quoted name "__Secure-c" and "==__Host-eq=bad"
      are dropped, as a guard against cookie prefix spoofing, and b is
      "\";". No action on the names: neither yields a cookie named
      __Secure-c or __Host-eq, since the first keeps its quotes and the second
-     is dropped (or, with #476, gets the empty name). The value of b depends
-     on unquoting, an open question recorded at from_cookie in
+     is split at its first '=', gets the empty name and is dropped. The value
+     of b depends on unquoting, an open question recorded at from_cookie in
      src/pure/formats.ml. *)
 
 (* Origin: Werkzeug test_http.py, test_cookie_quoting (L433) and
@@ -83,7 +84,8 @@ let%expect_test _ =
   parse "foo=\"?foo\"; version=\"0.1\";";
   [%expect {|
     ["foo"="\"foo\\054bar\""]
-    ["version"="\"0.1\""; "foo"="\"?foo\""] |}]
+    ["foo"="\"?foo\""; "version"="\"0.1\""]
+    |}]
   (* Upstream (Werkzeug): values are unquoted and octal escapes decoded:
      foo="foo,bar", then foo="?foo" and version="0.1". Unquoting is an open
      question recorded at from_cookie in src/pure/formats.ml. The octal
@@ -105,17 +107,18 @@ let%expect_test _ =
   parse "key:term=value:term";
   parse "a=b; c=[; d=r; f=h";
   [%expect {|
-    ["vienna"="finger"; "chips"="ahoy"]
-    ["fudge"=""; "L"="\\\"Loves\\\""]
+    ["chips"="ahoy"; "vienna"="finger"]
+    ["keebler"="\"E=mc2"; "L"="\\\"Loves\\\""; "fudge"=""]
     ["key:term"="value:term"]
-    ["f"="h"; "d"="r"; "c"="["; "a"="b"] |}]
+    ["a"="b"; "c"="["; "d"="r"; "f"="h"]
+    |}]
   (* Upstream (CPython): the quoted keebler value spans the ';' and is one
      cookie. *)
 
 (* Origin: CPython test_http_cookies.py, test_extra_spaces (L258). *)
 let%expect_test _ =
   parse "eggs  =  scrambled  ;  secure  ;  path  =  bar   ; foo=foo   ";
-  [%expect {| ["foo"="foo"; "path"="bar"; "eggs"="scrambled"] |}]
+  [%expect {| ["eggs"="scrambled"; "path"="bar"; "foo"="foo"] |}]
 
 
 

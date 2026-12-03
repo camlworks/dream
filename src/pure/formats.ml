@@ -29,20 +29,27 @@ let from_base64url string =
 
 
 
+(* Each pair is split at its first '=', so a value may contain '='
+   ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
+   named cookie and is dropped. The pairs are returned in their original
+   order. *)
 (* Open question (test/expect/pure/formats/cookie/imported.ml): values wrapped
    in DQUOTEs keep their quotes; Go, Werkzeug and CPython strip them, and RFC
    6265 allows the quoted form of cookie-value. Do clients send quoted values
    in practice? Dream's own encrypted cookies are unaffected either way. *)
 let from_cookie s =
-  let pairs =
-    s
-    |> String.split_on_char ';'
-    |> List.map (String.split_on_char '=')
-  in
-
-  pairs |> List.fold_left (fun pairs -> function
-    | [name; value] -> (String.trim name, String.trim value)::pairs
-    | _ -> pairs) []
+  s
+  |> String.split_on_char ';'
+  |> List.filter_map (fun pair ->
+    match String.index_opt pair '=' with
+    | None -> None
+    | Some i ->
+      let name = String.trim (String.sub pair 0 i) in
+      let value = String.trim (String.sub pair (i + 1) (String.length pair - i - 1)) in
+      if name = "" then
+        None
+      else
+        Some (name, value))
 (* Note: found ocaml-cookie and http-cookie libraries, but they appear to have
    equivalent code for parsing Cookie: headers, so there is no point in using
    them yet, especially as they have stringent OCaml version constraints for
@@ -151,7 +158,8 @@ let from_http_date string =
    writeSetCookiesTests and TestCookieSanitize*, jshttp/cookie invalid name,
    value, domain and path lists): names, values, Domain and Path are emitted
    verbatim, including ';' and spaces, so "Domain=example.com; Path=/" or
-   "Path=/; Path=/sensitive-data" inject attributes. Encrypted cookies are
+   "Path=/; Path=/sensitive-data" inject attributes. Only an empty name is
+   rejected (see below). Encrypted cookies are
    base64url and unaffected; names, Domain, Path and values passed to
    [Dream.set_cookie ~encrypt:false] are not.
 
@@ -160,8 +168,14 @@ let from_http_date string =
    attribute or cookie (Go, for invalid domains and names). Part of this was
    reported privately as a security issue; the decision waits for that
    report. *)
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
+   sends one back as its bare value, which can then be read as another cookie
+   (§5.8.3 step 6). *)
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
 
   let expires =
     match Option.bind expires to_http_date with
