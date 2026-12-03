@@ -12,6 +12,8 @@ let () =
   ignore Initialize.require
 
 let etag = "\"abc\""
+let lm0 = "Sat, 01 Jan 2000 00:00:00 GMT"
+let lm1 = "Sat, 01 Jan 2000 01:00:00 GMT"
 
 (* A body stream that records whether it has been closed. Its reading function
    never completes: nothing in these tests reads it. *)
@@ -27,22 +29,27 @@ let tracked_body () =
 
 (* A custom loader whose response carries validators, a Content-Location, and
    headers a 304 must not keep. *)
-let loader body _local_root _path _request =
-  Message.response
-    ~headers:[
+let loader ?last_modified body _local_root _path _request =
+  let headers =
+    (match last_modified with
+     | None -> []
+     | Some value -> ["Last-Modified", value])
+    @ [
       "Content-Type", "text/plain";
       "Content-Location", "/static/hello.en";
       "ETag", etag;
       "X-Custom", "dropped on 304";
     ]
-    body Stream.null
+  in
+  Message.response ~headers body Stream.null
   |> Lwt.return
 
-let run ?(headers = []) () =
+let run ?(headers = []) ?last_modified () =
   let body, closed = tracked_body () in
   let app =
     Dream.router [
-      Dream.get "/static/**" (Dream.static ~loader:(loader body) "www");
+      Dream.get "/static/**"
+        (Dream.static ~loader:(loader ?last_modified body) "www");
     ]
   in
   let response = Dream.test app (Dream.request ~headers ~target:"/static/hello" "") in
@@ -73,3 +80,180 @@ let%expect_test _ =
     ETag: "abc"
     X-Custom: dropped on 304
     body closed: false |}]
+
+(* If-Modified-Since is consulted only when If-None-Match is absent. A matching
+   ETag wins even when the date is stale, and a non-matching ETag prevents the
+   date from producing 304. *)
+let%expect_test _ =
+  run ~last_modified:lm1
+    ~headers:[
+      "If-None-Match", etag;
+      "If-Modified-Since", lm0;
+    ] ();
+  run ~last_modified:lm0
+    ~headers:[
+      "If-None-Match", "\"stale\"";
+      "If-Modified-Since", lm1;
+    ] ();
+  [%expect {|
+    304
+    Content-Location: /static/hello.en
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 01:00:00 GMT
+    body closed: true
+    200
+    Content-Location: /static/hello.en
+    Content-Type: text/plain
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 00:00:00 GMT
+    X-Custom: dropped on 304
+    body closed: false |}]
+
+(* Without Last-Modified, If-Modified-Since is ignored. *)
+let%expect_test _ =
+  run ~headers:["If-Modified-Since", lm0] ();
+  [%expect {|
+    200
+    Content-Location: /static/hello.en
+    Content-Type: text/plain
+    ETag: "abc"
+    X-Custom: dropped on 304
+    body closed: false |}]
+
+(* A fresh If-Modified-Since produces a 304 with only allowed headers and closes
+   the loader's body. *)
+let%expect_test _ =
+  run ~last_modified:lm0 ~headers:["If-Modified-Since", lm1] ();
+  [%expect {|
+    304
+    Content-Location: /static/hello.en
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 00:00:00 GMT
+    body closed: true |}]
+
+
+
+(* Conditional requests against a loader that answers with fixed validators. *)
+
+let validator_loader headers _local_root _path _request =
+  Message.response
+    ~headers:(("Content-Type", "text/plain")::headers)
+    (Stream.string "body") Stream.null
+  |> Lwt.return
+
+let conditional ~last_modified headers =
+  let validators = ["Last-Modified", last_modified] in
+  let app =
+    Dream.router [
+      Dream.get "/static/**"
+        (Dream.static ~loader:(validator_loader validators) "www");
+    ]
+  in
+  let response =
+    Dream.test app (Dream.request ~headers ~target:"/static/x" "") in
+  let shown =
+    headers
+    |> List.map (fun (name, value) -> Printf.sprintf "%s: %S" name value)
+    |> String.concat ", "
+  in
+  Printf.printf "%i  %s\n" (Dream.status_to_int (Dream.status response)) shown
+
+(* Origin: jshttp/fresh test/fresh.js, "when requested with If-Modified-Since"
+   (L96-L135), at
+   https://github.com/jshttp/fresh/blob/ee7367318cf86a77e8259c63ee014ff0f8853437/test/fresh.js#L96-L135 *)
+let%expect_test _ =
+  conditional ~last_modified:lm1 ["If-Modified-Since", lm0];
+  conditional ~last_modified:lm0 ["If-Modified-Since", lm1];
+  conditional ~last_modified:lm0 ["If-Modified-Since", "foo"];
+  conditional ~last_modified:"foo" ["If-Modified-Since", lm0];
+  [%expect {|
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    304  If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT"
+    200  If-Modified-Since: "foo"
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+(* Origin: not from an upstream suite; added for Dream. An exact match, two
+   identical invalid strings that must not count as dates, the same date in
+   RFC 850 and asctime formats, and a lowercase date *)
+let%expect_test _ =
+  conditional ~last_modified:lm0 ["If-Modified-Since", lm0];
+  conditional ~last_modified:"foo" ["If-Modified-Since", "foo"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Saturday, 01-Jan-00 00:00:00 GMT"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Sat Jan  1 00:00:00 2000"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "sat, 01 jan 2000 00:00:00 GMT"];
+  [%expect {|
+    304  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-Modified-Since: "foo"
+    304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:00 GMT"
+    304  If-Modified-Since: "Sat Jan  1 00:00:00 2000"
+    200  If-Modified-Since: "sat, 01 jan 2000 00:00:00 GMT" |}]
+(* Origin: not from an upstream suite; added for Dream. Dates that do not
+   parse, so that If-Modified-Since is ignored: an impossible day, trailing
+   characters, and a missing "GMT". Then the RFC 850 century rule: "99" is
+   1999, earlier than Last-Modified, so the resource was modified, and "00" is
+   2000. *)
+let%expect_test _ =
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Wed, 30 Feb 2000 00:00:00 GMT"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT x"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Sat, 01 Jan 2000 00:00:00"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Friday, 31-Dec-99 23:59:59 GMT"];
+  conditional ~last_modified:lm0
+    ["If-Modified-Since", "Saturday, 01-Jan-00 00:00:01 GMT"];
+  [%expect {|
+    200  If-Modified-Since: "Wed, 30 Feb 2000 00:00:00 GMT"
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT x"
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00"
+    200  If-Modified-Since: "Friday, 31-Dec-99 23:59:59 GMT"
+    304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:01 GMT" |}]
+
+
+(* Dream.from_filesystem, in a temporary directory. *)
+
+let with_temp_root f =
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "dream-static-%i-%i"
+        (Unix.getpid ()) (Random.State.bits (Random.State.make_self_init ())))
+  in
+  Unix.mkdir root 0o700;
+  let rec remove path =
+    match (Unix.lstat path).st_kind with
+    | Unix.S_DIR ->
+      Array.iter (fun entry -> remove (Filename.concat path entry))
+        (Sys.readdir path);
+      Unix.rmdir path
+    | _ -> Unix.unlink path
+  in
+  Fun.protect ~finally:(fun () -> remove root) (fun () -> f root)
+
+let serve root target =
+  let app = Dream.router [Dream.get "/static/**" (Dream.static root)] in
+  let response = Dream.test app (Dream.request ~target "") in
+  match Dream.status_to_int (Dream.status response) with
+  | 200 ->
+    let body = Lwt_main.run (Dream.body response) in
+    Printf.printf "%-18S 200 %S\n" target body
+  | n -> Printf.printf "%-18S %i\n" target n
+
+(* Origin: not from an upstream suite; added for Dream. A FIFO, next to a
+   regular file and a directory. *)
+let%expect_test _ =
+  with_temp_root (fun root ->
+    let channel = open_out_bin (Filename.concat root "name.txt") in
+    output_string channel "name";
+    close_out channel;
+    Unix.mkdir (Filename.concat root "dir") 0o700;
+    Unix.mkfifo (Filename.concat root "fifo") 0o600;
+    serve root "/static/name.txt";
+    serve root "/static/dir";
+    serve root "/static/fifo");
+  [%expect {|
+    "/static/name.txt" 200 "name"
+    "/static/dir"      404
+    "/static/fifo"     404 |}]
