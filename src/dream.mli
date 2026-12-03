@@ -1629,11 +1629,10 @@ val static :
       [If-Modified-Since:] date no earlier than [Last-Modified:], gives
       [304 Not Modified] with no body.
 
-    Dates may be in any of the three HTTP-date formats. A precondition whose
-    validator the response lacks, or whose date does not parse, is ignored,
-    except that an [If-Match:] listing entity-tags fails without a strong
-    [ETag:]. A custom loader can opt into the same handling simply by setting
-    those headers.
+    A precondition whose validator the response lacks, or whose date does not
+    parse, is ignored, except that an [If-Match:] listing entity-tags fails
+    without a strong [ETag:]. A custom loader can opt into the same handling
+    simply by setting those headers.
 
     {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get [404
     Not Found]. The loader runs for both. For [`HEAD], its response body is
