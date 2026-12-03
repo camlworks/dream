@@ -141,10 +141,10 @@ let validator_loader headers _local_root _path _request =
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ?etag ?last_modified headers =
+let conditional ?etag ~last_modified headers =
   let validators =
     (match etag with None -> [] | Some e -> ["ETag", e]) @
-    (match last_modified with None -> [] | Some l -> ["Last-Modified", l])
+    ["Last-Modified", last_modified]
   in
   let app =
     Dream.router [
@@ -176,7 +176,7 @@ let%expect_test _ =
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 (* Origin: not from an upstream suite; added for Dream. An exact match, two
    identical invalid strings that must not count as dates, the same date in
-   RFC 850 and asctime formats, and a lowercase date *)
+   RFC 850 and asctime formats, and a lowercase date. *)
 let%expect_test _ =
   conditional ~last_modified:lm0 ["If-Modified-Since", lm0];
   conditional ~last_modified:"foo" ["If-Modified-Since", "foo"];
