@@ -141,10 +141,10 @@ let validator_loader headers _local_root _path _request =
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ?etag ?last_modified headers =
+let conditional ?etag ~last_modified headers =
   let validators =
     (match etag with None -> [] | Some e -> ["ETag", e]) @
-    (match last_modified with None -> [] | Some l -> ["Last-Modified", l])
+    ["Last-Modified", last_modified]
   in
   let app =
     Dream.router [
@@ -222,14 +222,22 @@ let%expect_test _ =
    https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/fs.go,
    not in its tests) does not parse them, so they never match. *)
 let%expect_test _ =
-  conditional ~etag:"\"a,b\"" ["If-None-Match", "\"a,b\""];
-  conditional ~etag:"\"a,b\"" ["If-None-Match", "\"x\", \"a,b\""];
-  conditional ~etag:"\"a,b\"" ["If-None-Match", "\"a"];
-  conditional ~etag:"\"foo\"" ["If-None-Match", "w/\"foo\""];
-  conditional ~etag:"\"foo\"" ["If-None-Match", "foo"];
-  conditional ~etag:"foo" ["If-None-Match", "foo"];
-  conditional ~etag:"\"foo\"" ["If-None-Match", "W/"];
-  conditional ~etag:"\"foo\"" ["If-None-Match", "W/\"truc"];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"x\", \"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "w/\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"foo" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/\"truc"];
   [%expect {|
     304  If-None-Match: "\"a,b\""
     304  If-None-Match: "\"x\", \"a,b\""
