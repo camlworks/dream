@@ -49,14 +49,16 @@ let%expect_test _ =
   parse "k1=\\";
   [%expect {|
     ["Cookie-1"="v$1"]
-    ["c2"="v2"; "Cookie-1"="v$1"]
+    ["Cookie-1"="v$1"; "c2"="v2"]
     ["k1"=""]
     []
-    [""="v1"]
-    ["k1"="\\"] |}]
+    []
+    ["k1"="\\"]
+    |}]
   (* Upstream (Go): "=v1" (empty name) and a value of a single backslash (not a
-     cookie-octet) are errors. No action: the application receives these pieces
-     as sent, and neither can be read as another cookie. *)
+     cookie-octet) are errors. Dream drops "=v1" too, as it drops any piece
+     with an empty name. No action on the backslash: the application receives
+     it as sent, and it cannot be read as another cookie. *)
 
 (* Origin: jshttp/cookie parse-cookie.spec.ts, L15-L74 and L93. *)
 let%expect_test _ =
@@ -77,31 +79,36 @@ let%expect_test _ =
   parse "toString=foo;valueOf=bar";
   [%expect {|
     ["foo"="bar"]
-    ["baz"="raz"; "FOO"="bar"]
+    ["FOO"="bar"; "baz"="raz"]
     []
-    ["bar"=""; "foo"=""]
-    ["b"=""; "f"=""]
+    ["foo"=""; "bar"=""]
+    ["f"=""; "b"=""]
     ["email"="%20%22%2c%3b%2f"]
     ["foo"="\"bar\""]
     ["foo"="\" a b c \""]
-    [""="bar"]
-    [""=""]
+    []
+    []
     ["foo"="bar"]
-    ["bar"="bar"; "foo"="%1"]
+    ["foo"="%1"; "bar"="bar"]
     ["foo"="bar"]
     ["foo"="bar"]
-    ["valueOf"="bar"; "toString"="foo"] |}]
-  (* Upstream (jshttp): values are percent-decoded by default. No action: Dream
-     returns raw values (see Dream.from_cookie and Dream.all_cookies), so an
-     application decodes whatever encoding it chose when setting them. *)
+    ["toString"="foo"; "valueOf"="bar"]
+    |}]
+  (* Upstream (jshttp): values are percent-decoded by default, and " = bar "
+     and "   =   " give a cookie with the empty name. No action on decoding:
+     Dream returns raw values (see Dream.from_cookie and Dream.all_cookies), so
+     an application decodes whatever encoding it chose when setting them. No
+     action on empty names either: Dream drops them on purpose, as Go does,
+     since a server cannot set such a cookie (RFC 10025 §4.1.1). *)
 
 (* Origin: Werkzeug test_http.py, test_bad_cookies (L410). *)
 let%expect_test _ =
   parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
   parse "spam=ham; duck=mallard; ; ";
   [%expect {|
-    ["second"="andMeTwo"; "a"="2"; "a"="1"; "first"="IamTheFirst"]
-    ["duck"="mallard"; "spam"="ham"] |}]
+    ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
+    ["spam"="ham"; "duck"="mallard"]
+    |}]
   (* Upstream (Werkzeug): "oops" gets an empty value. No action: RFC 6265
      §4.2.1 requires '=' in every cookie-pair, so a conforming client never
      sends such a piece. *)
@@ -119,7 +126,8 @@ let%expect_test _ =
     ["[foo"="x"]
     ["blah]foo"="x"]
     ["Set-Cookie: foo"="bar"]
-    ["c,d"="e"; "a"="b"] |}]
+    ["a"="b"; "c,d"="e"]
+    |}]
   (* Upstream (CPython): all rejected entirely. No action: these names are not
      RFC 6265 tokens, but the application receives them as sent, and none can
      be read as another cookie. *)
