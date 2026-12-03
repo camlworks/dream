@@ -29,16 +29,23 @@ let from_base64url string =
 
 
 
+(* Each pair is split at its first '=', so a value may contain '='
+   ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
+   named cookie and is dropped. The pairs are returned in their original
+   order. *)
 let from_cookie s =
-  let pairs =
-    s
-    |> String.split_on_char ';'
-    |> List.map (String.split_on_char '=')
-  in
-
-  pairs |> List.fold_left (fun pairs -> function
-    | [name; value] -> (String.trim name, String.trim value)::pairs
-    | _ -> pairs) []
+  s
+  |> String.split_on_char ';'
+  |> List.filter_map (fun pair ->
+    match String.index_opt pair '=' with
+    | None -> None
+    | Some i ->
+      let name = String.trim (String.sub pair 0 i) in
+      let value = String.trim (String.sub pair (i + 1) (String.length pair - i - 1)) in
+      if name = "" then
+        None
+      else
+        Some (name, value))
 (* Note: found ocaml-cookie and http-cookie libraries, but they appear to have
    equivalent code for parsing Cookie: headers, so there is no point in using
    them yet, especially as they have stringent OCaml version constraints for
@@ -96,8 +103,14 @@ let to_http_date seconds =
 (* 1601-01-01T00:00:00Z. *)
 let first_cookie_date = -11644473600.
 
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
+   sends one back as its bare value, which can then be read as another cookie
+   (§5.8.3 step 6). *)
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
 
   (* The cookie-date grammar of RFC 6265 starts at 1601, so earlier dates are
      omitted, as Go does. *)

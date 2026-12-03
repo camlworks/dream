@@ -31,27 +31,38 @@ let%expect_test _ =
     ["a"="b"]
     ["a"="b"]
     ["a"="\"b\""]
-    ["c"="d"; "a"="b"]
-    ["c"="d"; "a"="b"]
-    ["c"="d"; "a"="b"]
+    ["a"="b"; "c"="d"]
+    ["a"="b"; "c"="d"]
+    ["a"="b"; "c"="d"]
     ["a"="b"]
     ["c"="d"] |}]
 
 let show =
   Printf.printf "%S\n"
 
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): browsers may
+   serialize them unpredictably (§5.8.3 step 6). See #489 and #476. *)
+
+let show_or_exn f =
+  match f () with
+  | header -> show header
+  | exception Invalid_argument message ->
+    Printf.printf "Invalid_argument %S\n" message
+
 let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b";
-  show @@ Dream.to_set_cookie "" "";
-  show @@ Dream.to_set_cookie "a" "";
-  show @@ Dream.to_set_cookie "" "b";
-  show @@ Dream.to_set_cookie "=" "=";
-  show @@ Dream.to_set_cookie ";" ";";
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "=" "=");
+  show_or_exn (fun () -> Dream.to_set_cookie ";" ";");
   [%expect {|
     "a=b"
-    "="
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "a="
-    "=b"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
+    Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "==="
     ";=;" |}]
 
@@ -147,6 +158,80 @@ let%expect_test _ =
     "a=b; SameSite=Strict"
     "a=b; SameSite=Lax"
     "a=b; SameSite=None" |}]
+
+
+
+(* A cookie value may contain '='. *)
+
+(* Origin: CPython Lib/test/test_http_cookies.py, test_basic (L26), at
+   https://github.com/python/cpython/blob/59829477e0b03008c23e6901d655a1e9b0bb2c62/Lib/test/test_http_cookies.py#L26
+   and jshttp/cookie src/parse-cookie.spec.ts, "should URL-decode values"
+   (L41), at
+   https://github.com/jshttp/cookie/blob/a437ef03993af559900010f62c294647589c29db/src/parse-cookie.spec.ts#L41 *)
+let%expect_test _ =
+  parse "keebler=E=mc2";
+  parse "foo=\"bar=123456789&name=Magic+Mouse\"";
+  [%expect {|
+    ["keebler"="E=mc2"]
+    ["foo"="\"bar=123456789&name=Magic+Mouse\""] |}]
+
+(* Origin: not from an upstream suite; added for Dream. Both sources above
+   split each pair at its first '=' only. *)
+let%expect_test _ =
+  parse "tok=YWJj==";
+  parse "a=b=c; d=e";
+  Dream.to_set_cookie "key" "xxx=" |> parse;
+  [%expect {|
+    ["tok"="YWJj=="]
+    ["a"="b=c"; "d"="e"]
+    ["key"="xxx="] |}]
+
+(* Origin: not from an upstream suite; added for Dream. Dream ignores cookies
+   without a name. Pieces such as "==__Host-eq=bad", "=__Host-eq=bad", and
+   "=" are dropped. *)
+let%expect_test _ =
+  parse "==__Host-eq=bad";
+  parse "=__Host-eq=bad";
+  parse " =__Host-eq=bad";
+  parse "=";
+  parse "==__Host-eq=bad; __Host-eq=good";
+  [%expect {|
+    []
+    []
+    []
+    []
+    ["__Host-eq"="good"] |}]
+
+(* Cookies are returned in header order, so Dream.cookie returns the first of
+   duplicate names, as its documentation says. *)
+
+(* What Dream.cookie returns for [name] when the request carries [header]. *)
+let lookup header name =
+  let request = Dream.request ~headers:["Cookie", header] "" in
+  match Dream.cookie ~decrypt:false request name with
+  | None -> print_endline "None"
+  | Some value -> Printf.printf "Some %S\n" value
+
+(* Origin: jshttp/cookie src/parse-cookie.spec.ts, "should ignore duplicate
+   cookies" (L77-L90), at
+   https://github.com/jshttp/cookie/blob/a437ef03993af559900010f62c294647589c29db/src/parse-cookie.spec.ts#L77 *)
+let%expect_test _ =
+  lookup "foo=%1;bar=bar;foo=boo" "foo";
+  lookup "foo=false;bar=bar;foo=true" "foo";
+  lookup "foo=;bar=bar;foo=boo" "foo";
+  [%expect {|
+    Some "%1"
+    Some "false"
+    Some "" |}]
+
+(* Origin: Werkzeug tests/test_http.py, test_bad_cookies (L410), at
+   https://github.com/pallets/werkzeug/blob/0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f/tests/test_http.py#L410 *)
+let%expect_test _ =
+  parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
+  parse "spam=ham; duck=mallard; ; ";
+  [%expect {|
+    ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
+    ["spam"="ham"; "duck"="mallard"] |}]
 
 
 
