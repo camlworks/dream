@@ -107,7 +107,7 @@ let%expect_test _ =
   [%expect {|
     200  Cache-Control: " no-cache"
     304  Cache-Control: " no-cache", If-None-Match: "\"foo\""
-    200  Cache-Control: " no-cache", If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT" |}]
+    304  Cache-Control: " no-cache", If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT" |}]
   (* Upstream (fresh): all stale (200). Go, Starlette and actix ignore the
      directive. No action: Dream sides with the majority; no-cache in a
      request addresses caches (RFC 9111 §5.2.1.4), not the origin server. *)
