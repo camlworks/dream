@@ -590,7 +590,9 @@ val set_cookie :
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.3}
       RFC 6265bis §4.1.3} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
-      MDN}.
+      MDN}. Without a prefix, the name must not be empty, or
+      [Invalid_argument] is raised. This happens by default over plain HTTP.
+      See {!Dream.to_set_cookie}.
     - [~encrypt:false] disables cookie encryption. In that case, you must make
       sure that the cookie value does not contain [=], [;], or newlines. The
       easiest way to do so is to pass the value through an encoder like
@@ -1632,7 +1634,8 @@ val static :
 val from_filesystem : string -> string -> handler
 (** [Dream.from_filesystem local_directory path request] responds with a file
     from the file system found at [local_directory ^ "/" ^ path].
-    If such a file does not exist, it responds with [404 Not Found].
+    If such a file does not exist, or is not a regular file (a directory, a
+    FIFO or a device, for example), it responds with [404 Not Found].
 
     To serve single files like [sitemap.xml] from the file system, use routes
     like
@@ -2440,8 +2443,10 @@ val from_form_urlencoded : string -> (string * string) list
 
 val from_cookie : string -> (string * string) list
 (** Converts a [Cookie:] header value to key-value pairs. See
-    {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.2.1}
-    RFC 6265bis §4.2.1}. Does not apply any decoding to names and values. *)
+    {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.2.1}
+    RFC 10025 §4.2.1}. Each pair is split at its first [=], so a value may
+    contain [=]. A pair without [=], or with an empty name, is ignored.
+    Does not apply any decoding to names and values. *)
 
 val to_set_cookie :
   ?expires:float ->
@@ -2458,7 +2463,12 @@ val to_set_cookie :
     RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
     Does not apply any encoding to names and values. Be sure to encode so that
-    names and values cannot contain `=`, `;`, or newline characters. *)
+    names and values cannot contain `=`, `;`, or newline characters.
+
+    Raises [Invalid_argument] if [name] is empty, because servers must not
+    produce nameless cookies. See
+    {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
+    RFC 10025 §4.1.1}. *)
 
 val split_target : string -> string * string
 (** Splits a request target into a path and a query string. *)
