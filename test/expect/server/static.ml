@@ -12,6 +12,8 @@ let () =
   ignore Initialize.require
 
 let etag = "\"abc\""
+let lm0 = "Sat, 01 Jan 2000 00:00:00 GMT"
+let lm1 = "Sat, 01 Jan 2000 01:00:00 GMT"
 
 (* A body stream that records whether it has been closed. Its reading function
    never completes: nothing in these tests reads it. *)
@@ -27,22 +29,27 @@ let tracked_body () =
 
 (* A custom loader whose response carries validators, a Content-Location, and
    headers a 304 must not keep. *)
-let loader body _local_root _path _request =
-  Message.response
-    ~headers:[
+let loader ?last_modified body _local_root _path _request =
+  let headers =
+    (match last_modified with
+     | None -> []
+     | Some value -> ["Last-Modified", value])
+    @ [
       "Content-Type", "text/plain";
       "Content-Location", "/static/hello.en";
       "ETag", etag;
       "X-Custom", "dropped on 304";
     ]
-    body Stream.null
+  in
+  Message.response ~headers body Stream.null
   |> Lwt.return
 
-let run ?(headers = []) () =
+let run ?(headers = []) ?last_modified () =
   let body, closed = tracked_body () in
   let app =
     Dream.router [
-      Dream.get "/static/**" (Dream.static ~loader:(loader body) "www");
+      Dream.get "/static/**"
+        (Dream.static ~loader:(loader ?last_modified body) "www");
     ]
   in
   let response = Dream.test app (Dream.request ~headers ~target:"/static/hello" "") in
@@ -74,6 +81,56 @@ let%expect_test _ =
     X-Custom: dropped on 304
     body closed: false |}]
 
+(* If-Modified-Since is consulted only when If-None-Match is absent. A matching
+   ETag wins even when the date is stale, and a non-matching ETag prevents the
+   date from producing 304. *)
+let%expect_test _ =
+  run ~last_modified:lm1
+    ~headers:[
+      "If-None-Match", etag;
+      "If-Modified-Since", lm0;
+    ] ();
+  run ~last_modified:lm0
+    ~headers:[
+      "If-None-Match", "\"stale\"";
+      "If-Modified-Since", lm1;
+    ] ();
+  [%expect {|
+    304
+    Content-Location: /static/hello.en
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 01:00:00 GMT
+    body closed: true
+    200
+    Content-Location: /static/hello.en
+    Content-Type: text/plain
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 00:00:00 GMT
+    X-Custom: dropped on 304
+    body closed: false |}]
+
+(* Without Last-Modified, If-Modified-Since is ignored. *)
+let%expect_test _ =
+  run ~headers:["If-Modified-Since", lm0] ();
+  [%expect {|
+    200
+    Content-Location: /static/hello.en
+    Content-Type: text/plain
+    ETag: "abc"
+    X-Custom: dropped on 304
+    body closed: false |}]
+
+(* A fresh If-Modified-Since produces a 304 with only allowed headers and closes
+   the loader's body. *)
+let%expect_test _ =
+  run ~last_modified:lm0 ~headers:["If-Modified-Since", lm1] ();
+  [%expect {|
+    304
+    Content-Location: /static/hello.en
+    ETag: "abc"
+    Last-Modified: Sat, 01 Jan 2000 00:00:00 GMT
+    body closed: true |}]
+
 
 
 (* Conditional requests against a loader that answers with fixed validators. *)
@@ -101,34 +158,25 @@ let conditional ~last_modified headers =
   in
   Printf.printf "%i  %s\n" (Dream.status_to_int (Dream.status response)) shown
 
-let lm0 = "Sat, 01 Jan 2000 00:00:00 GMT"
-let lm1 = "Sat, 01 Jan 2000 01:00:00 GMT"
-
 (* Origin: jshttp/fresh test/fresh.js, "when requested with If-Modified-Since"
    (L96-L135), at
    https://github.com/jshttp/fresh/blob/ee7367318cf86a77e8259c63ee014ff0f8853437/test/fresh.js#L96-L135 *)
 let%expect_test _ =
-  conditional ~last_modified:lm1
-    ["If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  conditional ~last_modified:lm0
-    ["If-Modified-Since", "Sat, 01 Jan 2000 01:00:00 GMT"];
+  conditional ~last_modified:lm1 ["If-Modified-Since", lm0];
+  conditional ~last_modified:lm0 ["If-Modified-Since", lm1];
   conditional ~last_modified:lm0 ["If-Modified-Since", "foo"];
-  conditional ~last_modified:"foo"
-    ["If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
+  conditional ~last_modified:"foo" ["If-Modified-Since", lm0];
   [%expect {|
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     304  If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT"
     200  If-Modified-Since: "foo"
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 (* Origin: not from an upstream suite; added for Dream. An exact match, two
-   identical strings that are not dates, and the same date in the RFC 850 and
-   asctime formats and in lower case. Go's ParseTime (in its code, not its
-   tests) accepts all three formats. *)
+   identical invalid strings that must not count as dates, the same date in
+   RFC 850 and asctime formats, and a lowercase date *)
 let%expect_test _ =
-  conditional ~last_modified:lm0
-    ["If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  conditional ~last_modified:"foo"
-    ["If-Modified-Since", "foo"];
+  conditional ~last_modified:lm0 ["If-Modified-Since", lm0];
+  conditional ~last_modified:"foo" ["If-Modified-Since", "foo"];
   conditional ~last_modified:lm0
     ["If-Modified-Since", "Saturday, 01-Jan-00 00:00:00 GMT"];
   conditional ~last_modified:lm0
