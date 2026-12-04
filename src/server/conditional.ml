@@ -61,15 +61,15 @@ let parse_entity_tags value =
   parse [] 0
 
 (* A precondition header: absent, [*], a list of entity-tags, or malformed. A
-   header with no entity-tags, such as an empty one, counts as absent, as in Go
-   and Starlette. *)
+   header with no entity-tags, such as an empty one, is present all the same:
+   it lists no tag, so nothing matches it, and it still makes the date
+   precondition ignored (RFC 9110 sections 13.1.3 and 13.1.4). *)
 let entity_tag_condition request name =
   match header request name with
   | None -> `Absent
   | Some "*" -> `Any
   | Some value ->
     match parse_entity_tags value with
-    | Some [] -> `Absent
     | Some tags -> `Tags tags
     | None -> `Malformed
 

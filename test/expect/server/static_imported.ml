@@ -386,6 +386,23 @@ let%expect_test _ =
      "If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
   [%expect {| 200  If-None-Match: "\"123\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
+(* Origin: not from an upstream suite; added for Dream. RFC 9110 section
+   13.1.3: "A recipient MUST ignore If-Modified-Since if the request contains an
+   If-None-Match header field", and section 13.1.4 says the same of
+   If-Unmodified-Since and If-Match, whatever their content. An empty list
+   matches nothing, so an empty If-Match fails, and an empty If-None-Match
+   gives the full response. Go and Starlette ignore an empty header instead. *)
+let%expect_test _ =
+  conditional ~last_modified:lm0
+    ["If-None-Match", "";
+     "If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
+  conditional ~last_modified:lm0
+    ["If-Match", "";
+     "If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
+  [%expect {|
+    200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    412  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
 (* Origin: Go fs_test.go, testServeContent (L943): ifmatch_matches,
    ifmatch_star, ifmatch_failed, ifmatch_fails_on_weak_etag,
    if_unmodified_since_true and if_unmodified_since_false (L1138-L1190). RFC
