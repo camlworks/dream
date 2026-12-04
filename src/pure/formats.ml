@@ -29,16 +29,23 @@ let from_base64url string =
 
 
 
+(* Each pair is split at its first '=', so a value may contain '='
+   ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
+   named cookie and is dropped. The pairs are returned in their original
+   order. *)
 let from_cookie s =
-  let pairs =
-    s
-    |> String.split_on_char ';'
-    |> List.map (String.split_on_char '=')
-  in
-
-  pairs |> List.fold_left (fun pairs -> function
-    | [name; value] -> (String.trim name, String.trim value)::pairs
-    | _ -> pairs) []
+  s
+  |> String.split_on_char ';'
+  |> List.filter_map (fun pair ->
+    match String.index_opt pair '=' with
+    | None -> None
+    | Some i ->
+      let name = String.trim (String.sub pair 0 i) in
+      let value = String.trim (String.sub pair (i + 1) (String.length pair - i - 1)) in
+      if name = "" then
+        None
+      else
+        Some (name, value))
 (* Note: found ocaml-cookie and http-cookie libraries, but they appear to have
    equivalent code for parsing Cookie: headers, so there is no point in using
    them yet, especially as they have stringent OCaml version constraints for
@@ -89,10 +96,66 @@ let to_http_date seconds =
     Some (Printf.sprintf "%s, %02i %s %i %02i:%02i:%02i GMT"
       weekday d month y hh mm seconds)
 
+(* The three HTTP-date formats (RFC 9110 section 5.6.7): IMF-fixdate
+   ("Sun, 06 Nov 1994 08:49:37 GMT"), the obsolete RFC 850 format
+   ("Sunday, 06-Nov-94 08:49:37 GMT") and asctime ("Sun Nov  6 08:49:37 1994").
+   Returns the time in seconds since the epoch. Names are case-sensitive, as in
+   the grammar, and the day name is not checked against the date. A two-digit
+   RFC 850 year from 69 is read as 19xx, and below 69 as 20xx, as Go does. *)
+let from_http_date string =
+  let month = function
+    | "Jan" -> Some 1 | "Feb" -> Some 2 | "Mar" -> Some 3 | "Apr" -> Some 4
+    | "May" -> Some 5 | "Jun" -> Some 6 | "Jul" -> Some 7 | "Aug" -> Some 8
+    | "Sep" -> Some 9 | "Oct" -> Some 10 | "Nov" -> Some 11 | "Dec" -> Some 12
+    | _ -> None
+  in
+  let make year month_name day hours minutes seconds =
+    match month month_name with
+    | None -> None
+    | Some month ->
+      if hours > 23 || minutes > 59 || seconds > 60 then
+        None
+      else
+        Ptime.of_date_time
+          ((year, month, day), ((hours, minutes, seconds), 0))
+        |> Option.map Ptime.to_float_s
+  in
+  let attempt format =
+    try format () with Scanf.Scan_failure _ | Failure _ | End_of_file -> None
+  in
+  let imf_fixdate () =
+    Scanf.sscanf string "%3s, %2u %3s %4u %2u:%2u:%2u GMT%!"
+      (fun _ day month year hours minutes seconds ->
+        make year month day hours minutes seconds)
+  in
+  let rfc850 () =
+    Scanf.sscanf string "%[A-Za-z], %2u-%3s-%2u %2u:%2u:%2u GMT%!"
+      (fun _ day month year hours minutes seconds ->
+        let year = if year >= 69 then 1900 + year else 2000 + year in
+        make year month day hours minutes seconds)
+  in
+  let asctime () =
+    Scanf.sscanf string "%3s %3s %2u %2u:%2u:%2u %4u%!"
+      (fun _ month day hours minutes seconds year ->
+        make year month day hours minutes seconds)
+  in
+  match attempt imf_fixdate with
+  | Some _ as time -> time
+  | None ->
+    match attempt rfc850 with
+    | Some _ as time -> time
+    | None -> attempt asctime
 
 
+
+(* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
+   sends one back as its bare value, which can then be read as another cookie
+   (§5.8.3 step 6). *)
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
 
   let expires =
     match Option.bind expires to_http_date with
