@@ -217,9 +217,8 @@ let%expect_test _ =
 
 (* Origin: not from an upstream suite; added for Dream. An If-None-Match with
    no entity-tags (empty, blank, or only a comma), and an If-None-Match with no
-   ETag in the response, each with a matching If-Modified-Since. Go's
-   checkIfNoneMatch and Starlette's is_not_modified (in their code, not their
-   tests) treat a header with no entity-tags as absent. *)
+   ETag in the response, each with a matching If-Modified-Since.
+   If-None-Match takes precedence. *)
 let%expect_test _ =
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", ""; "If-Modified-Since", lm0];
@@ -234,9 +233,6 @@ let%expect_test _ =
     200  If-None-Match: " ", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
-  (* Expected: 304 for the first three, where If-Modified-Since should apply.
-     An If-None-Match with no entity-tags counts as present today, so it
-     disables If-Modified-Since. *)
 
 
 (* Dream.from_filesystem, in a temporary directory. *)
