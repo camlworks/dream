@@ -148,6 +148,11 @@ let from_http_date string =
 
 
 
+(* What [to_set_cookie] sends for an infinite [Max-Age]: 400 days, the limit
+   that RFC 10025 section 5.5 recommends to user agents. Finite values are sent
+   as given, since each user agent applies its own limit. *)
+let max_age_for_infinity = 34560000.
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
@@ -166,6 +171,13 @@ let to_set_cookie
   let max_age =
     match max_age with
     | None -> ""
+    (* User agents ignore a Max-Age that is not an integer (RFC 10025 section
+       5.6.2, steps 2 and 3), so "inf" would make a cookie meant to last a
+       session cookie instead, and "-inf" would not delete it. *)
+    | Some seconds when Float.is_nan seconds -> ""
+    | Some seconds when seconds = Float.infinity ->
+      Printf.sprintf "; Max-Age=%.0f" max_age_for_infinity
+    | Some seconds when seconds = Float.neg_infinity -> "; Max-Age=0"
     | Some seconds -> Printf.sprintf "; Max-Age=%.0f" (floor seconds)
   in
 

@@ -232,3 +232,41 @@ let%expect_test _ =
   [%expect {|
     ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
     ["spam"="ham"; "duck"="mallard"] |}]
+
+
+
+(* Max-Age is a whole number of seconds. User agents ignore one that is not an
+   integer (RFC 10025 section 5.6.2), so the infinities are sent as integers. *)
+
+(* Origin: jshttp/cookie src/stringify-set-cookie.spec.ts, "with maxAge
+   option" (L202-L219), at
+   https://github.com/jshttp/cookie/blob/a437ef03993af559900010f62c294647589c29db/src/stringify-set-cookie.spec.ts#L202 *)
+let%expect_test _ =
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:infinity;
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:3.14;
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:1e21;
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:1000.;
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:0.;
+  [%expect {|
+    "a=b; Max-Age=34560000"
+    "a=b; Max-Age=3"
+    "a=b; Max-Age=1000000000000000000000"
+    "a=b; Max-Age=1000"
+    "a=b; Max-Age=0" |}]
+  (* jshttp throws for Infinity, 3.14 and 1e21. Values over the user agent's
+     limit are reduced to it by the user agent (RFC 10025 section 5.5). *)
+
+(* Origin: not from an upstream suite; added for Dream. Negative values are
+   sent as given: a user agent treats any value up to 0 as "expire now" (RFC
+   10025 section 5.6.2, step 7). *)
+let%expect_test _ =
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:(-1.);
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:neg_infinity;
+  [%expect {|
+    "a=b; Max-Age=-1"
+    "a=b; Max-Age=0" |}]
+
+(* Origin: not from an upstream suite; added for Dream. *)
+let%expect_test _ =
+  show @@ Dream.to_set_cookie "a" "b" ~max_age:nan;
+  [%expect {| "a=b" |}]
