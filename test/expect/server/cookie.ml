@@ -131,3 +131,19 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     __Host-=v; Path=/; HttpOnly; SameSite=Lax
     |}]
+
+(* Dream.set_cookie passes ~domain to Dream.to_set_cookie, which rejects a
+   domain that is not ASCII (RFC 10025 §5.7, step 8). *)
+
+(* Origin: not from an upstream suite; added for Dream. *)
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~domain:"xn--n3h.com" response request
+      "a" "b");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~domain:"\xe2\x98\x83.com" response
+      request "a" "b");
+  [%expect {|
+    a=b; Domain=xn--n3h.com; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: non-ASCII domain"
+    |}]

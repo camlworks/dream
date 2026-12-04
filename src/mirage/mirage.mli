@@ -643,7 +643,8 @@ module Make
         [Invalid_argument] is raised. This happens by default over plain HTTP.
         See {!Dream.to_set_cookie}.
       - [~encrypt:false] disables cookie encryption. In that case, you must make
-        sure that the cookie value does not contain [=], [;], or newlines. The
+        sure that the cookie value consists of cookie-octets: printable ASCII
+        other than space, double quote, comma, semicolon and backslash. The
         easiest way to do so is to pass the value through an encoder like
         {!Dream.to_base64url}. See {!Dream.run} argument [~secret].
       - [~expires] sets the [Expires=] attribute. The value is compatible with
@@ -658,7 +659,9 @@ module Make
         RFC 6265bis §4.1.2.2} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~domain] sets the [Domain=] attribute. See
+      - [~domain] sets the [Domain=] attribute. It must be ASCII: pass an
+        internationalized domain name as an A-label, such as [xn--n3h.com], or
+        [Invalid_argument] is raised. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.3}
         RFC 6265bis §4.1.2.3} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Domain_attribute}
@@ -2032,13 +2035,16 @@ module Make
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
       RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
-      Does not apply any encoding to names and values. Be sure to encode so that
-      names and values cannot contain `=`, `;`, or newline characters.
+      Does not apply any encoding to names and values. A name must be a token,
+      and a value must consist of cookie-octets: printable ASCII other than
+      space, double quote, comma, semicolon and backslash. See
+      {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
+      RFC 10025 §4.1.1}.
 
       Raises [Invalid_argument] if [name] is empty, because servers must not
-      produce nameless cookies. See
-      {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
-      RFC 10025 §4.1.1}. *)
+      produce nameless cookies (RFC 10025 §4.1.1), or if [~domain] is not
+      ASCII, because user agents then ignore the whole cookie (RFC 10025
+      §5.7). *)
 
   val split_target : string -> string * string
   (** Splits a request target into a path and a query string. *)
