@@ -240,8 +240,10 @@ let split_target string =
         | Some query -> query
         | None -> ""
       in
-      (* An absolute-form target with an empty path, such as "http://h", has
-         the path "/" (RFC 9112 section 3.2.2). *)
+      (* In an absolute-form target such as "http://h", an empty path is
+         equivalent to "/" (RFC 9110 section 4.2.3). That section excepts the
+         target of an OPTIONS request, which this function cannot see, so
+         "OPTIONS http://h", a server-wide OPTIONS, also gets "/". *)
       let path =
         match Uri.path uri, Uri.host uri with
         | "", Some _ -> "/"

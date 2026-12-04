@@ -61,9 +61,11 @@ let%expect_test _ =
 
 (* Absolute-form targets with an empty path, and the authority-form. *)
 
-(* Origin: Go net/url url_test.go, parseRequestURLTests (L777) and requritests
-   (L1694), at
-   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/url/url_test.go#L1694 *)
+(* Origin: Go net/url url_test.go, at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/url/url_test.go#L1694
+   "http://foo.com" is from parseRequestURLTests (L777), which only checks that
+   it parses; requritests (L1694) gives the path "/" for "http://example.com".
+   An empty path is equivalent to "/" (RFC 9110 section 4.2.3). *)
 let%expect_test _ =
   decode "http://foo.com";
   decode "http://example.com";
