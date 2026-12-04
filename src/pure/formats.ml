@@ -93,15 +93,17 @@ let to_http_date seconds =
     let seconds =
       if ss < 60 then ss else 59 [@coverage off]
     in
-    (* IMF-fixdate has a four-digit year, and RFC 6265 date parsers read a
-       two-digit year such as "49" as 2049. *)
+    (* IMF-fixdate has a four-digit year (RFC 9110 section 5.6.7). *)
     Some (Printf.sprintf "%s, %02i %s %04i %02i:%02i:%02i GMT"
       weekday d month y hh mm seconds)
 
 
 
-(* 1601-01-01T00:00:00Z. *)
+(* The range of the cookie-date grammar (RFC 10025 section 5.1.1): a year
+   before 1601 fails to parse, and a year has at most four digits. These are
+   1601-01-01T00:00:00Z and 9999-12-31T23:59:59Z. *)
 let first_cookie_date = -11644473600.
+let last_cookie_date = 253402300799.
 
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
@@ -112,15 +114,15 @@ let to_set_cookie
   if name = "" then
     invalid_arg "Dream.to_set_cookie: empty cookie name";
 
-  (* The cookie-date grammar of RFC 6265 starts at 1601, so earlier dates are
-     omitted, as Go does. *)
+  (* Dates outside the cookie-date range are clamped to it. A user agent would
+     ignore a year before 1601, or read a year such as 49 as 2049, so a date
+     meant to delete the cookie would not. *)
   let expires =
-    match expires with
-    | Some seconds when seconds < first_cookie_date -> ""
-    | _ ->
-      match Option.bind expires to_http_date with
-      | None -> ""
-      | Some date -> "; Expires=" ^ date
+    let clamp seconds =
+      Float.min last_cookie_date (Float.max first_cookie_date seconds) in
+    match Option.bind expires (fun seconds -> to_http_date (clamp seconds)) with
+    | None -> ""
+    | Some date -> "; Expires=" ^ date
   in
 
   let max_age =

@@ -235,7 +235,7 @@ let%expect_test _ =
 
 
 
-(* Expires has a four-digit year, and is omitted before 1601. *)
+(* Expires has a four-digit year, and is clamped to 1601-9999. *)
 
 (* Origin: jshttp/cookie src/stringify-set-cookie.spec.ts, "with expires
    option" (L158-L198), at
@@ -253,19 +253,20 @@ let%expect_test _ =
   show @@ Dream.to_set_cookie "a" "b" ~expires:977653859.9;
   [%expect {|
     "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
-    "a=b"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Fri, 31 Dec 9999 23:59:59 GMT"
     "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
     "a=b; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
     "a=b; Expires=Fri, 01 Jan 9999 00:00:00 GMT"
     "a=b; Expires=Sun, 24 Dec 2000 10:30:59 GMT" |}]
-  (* jshttp throws where Dream omits the attribute. *)
+  (* jshttp throws for an invalid date and for years outside 1601-9999. Dream
+     omits the attribute for nan and clamps the other dates to that range. *)
 
 (* Origin: Go src/net/http/cookie_test.go, writeSetCookiesTests (L20),
    cookies 10 and 11, at
@@ -277,4 +278,6 @@ let%expect_test _ =
     ~expires:(-11676092339.);
   [%expect {|
     "cookie-10=expiring-1601; Expires=Mon, 01 Jan 1601 01:01:01 GMT"
-    "cookie-11=invalid-expiry" |}]
+    "cookie-11=invalid-expiry; Expires=Mon, 01 Jan 1601 00:00:00 GMT" |}]
+  (* Go omits Expires for cookie-11. Dream clamps the date, so that it still
+     tells the user agent that the cookie has expired. *)
