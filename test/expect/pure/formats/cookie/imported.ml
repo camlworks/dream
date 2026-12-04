@@ -39,7 +39,7 @@ let show =
 
 (* Parsing Cookie: headers. *)
 
-(* Origin: Go cookie_test.go, TestParseCookie (L742), lines L754-L778. *)
+(* Origin: Go cookie_test.go, TestParseCookie (L742), lines L750-L778. *)
 let%expect_test _ =
   parse "Cookie-1=v$1";
   parse "Cookie-1=v$1;c2=v2";
@@ -98,8 +98,9 @@ let%expect_test _ =
      and "   =   " give a cookie with the empty name. No action on decoding:
      Dream returns raw values (see Dream.from_cookie and Dream.all_cookies), so
      an application decodes whatever encoding it chose when setting them. No
-     action on empty names either: Dream drops them on purpose, as Go does,
-     since a server cannot set such a cookie (RFC 10025 §4.1.1). *)
+     action on empty names either: Dream drops them on purpose, as Go does:
+     servers MUST NOT produce nameless cookies (RFC 10025 §4.1.1), and
+     Dream.to_set_cookie refuses to. *)
 
 (* Origin: CPython test_http_cookies.py, test_invalid_cookies (L293) and
    test_illegal_chars (L317). *)
@@ -136,9 +137,12 @@ let%expect_test _ =
     "foo=bar; Domain=\226\152\131.com; Path=/"
     "foo=\226\152\131; Path=/" |}]
   (* Upstream (Werkzeug): the domain is IDNA-encoded (xn--n3h.com), and the
-     value is octal-escaped: "\"\\342\\230\\203\"". No action: Dream writes
-     the bytes it is given; IDNA conversion is left to the caller, and octal
-     escapes are a Python convention, not part of RFC 6265. *)
+     value is octal-escaped: "\"\\342\\230\\203\"". No action in Dream's
+     output: names and values are written as given, and the caller must encode
+     them as cookie-octets (RFC 10025 §4.1.1), for example with
+     Dream.to_base64url; octal escapes are a Python convention. A non-ASCII
+     Domain makes user agents ignore the cookie entirely (RFC 10025 §5.7, step
+     8), so the caller must pass an A-label (xn--n3h.com). *)
 
 (* Origin: Werkzeug test_http.py, test_cookie_maxsize (L473). *)
 let%expect_test _ =
@@ -151,5 +155,7 @@ let%expect_test _ =
     4086 |}]
   (* Upstream (Werkzeug): the first is 4093 bytes long with its default
      "; Path=/"; the second triggers a "cookie is too large" warning. No
-     action: Dream enforces no cookie size or count limits; user agents apply
-     their own (RFC 6265 §6.1). *)
+     action: Dream enforces no cookie size or count limits. User agents ignore
+     a cookie whose name and value exceed 4096 octets, or an attribute value
+     over 1024 octets (RFC 10025 §5.6), and set their own count limits
+     (§6.1). *)

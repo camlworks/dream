@@ -1360,13 +1360,14 @@ module Make
     structure metadata.
 
     Routes are tried in the order given, and the first one that matches
-    handles the request, even if a later route is more specific. Matching is
-    case-sensitive, and a path that matches no route only by case or by a
-    trailing slash gets [404 Not Found], not a redirect. A parameter is a whole
-    path component: there are no parameters within a component, such as
-    ["/user_:name"]. A path ending in [**] matches any rest, including an
-    empty one: ["/src/**"] matches ["/src/"], with path ["/"], but not
-    ["/src"]. *)
+    handles the request, even if a later route is more specific. The one
+    exception is [`HEAD]: a matching {!Dream.head} route is preferred, as
+    described above. Matching is case-sensitive, and a path that matches no
+    route only by case or by a trailing slash gets [404 Not Found], not a
+    redirect. A parameter is a whole path component: there are no parameters
+    within a component, such as ["/user_:name"]. A route ending in [**]
+    matches any rest, including an empty one: ["/src/**"] matches ["/src/"],
+    leaving the rest ["/"] to the next handler, but does not match ["/src"]. *)
 
   val get : string -> handler -> route
   (** Forwards [`GET] requests for the given path to the handler.
@@ -1518,9 +1519,9 @@ module Make
         {!Dream.static}.
       - [path] is what was substituted for [**].
 
-      The default loader is {!Dream.from_filesystem}. See example
+      See example
       {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
-      [w-one-binary]} for a loader that serves files from memory instead.
+      [w-one-binary]} for a loader that serves files from memory.
 
       If the loader's response carries an [ETag:] or [Last-Modified:] header,
       {!Dream.static} performs conditional-request handling: a request with a
@@ -1536,8 +1537,10 @@ module Make
       [404 Not Found]. The loader runs for both. For [`HEAD], its response body
       is discarded.
 
-      Range requests are not supported: [Range:] and [If-Range:] are ignored,
-      and the whole file is sent with [200 OK]. *)
+      {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
+      ignores them gets the whole file sent: [200 OK], or [304 Not Modified]
+      as above. A loader may answer a range itself; its response is passed
+      through unchanged. *)
 
   val mime_lookup : string -> (string * string) list
   (** Returns a [Content-Type:] header based on the given filename. This is mostly
