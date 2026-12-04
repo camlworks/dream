@@ -33,6 +33,10 @@ let from_base64url string =
    ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
    named cookie and is dropped. The pairs are returned in their original
    order. *)
+(* Open question (test/expect/pure/formats/cookie/imported.ml): values wrapped
+   in DQUOTEs keep their quotes; Go, Werkzeug and CPython strip them, and RFC
+   6265 allows the quoted form of cookie-value. Do clients send quoted values
+   in practice? Dream's own encrypted cookies are unaffected either way. *)
 let from_cookie s =
   s
   |> String.split_on_char ';'
@@ -148,6 +152,20 @@ let from_http_date string =
 
 
 
+(* Divergence (test/expect/pure/formats/cookie/imported.ml, Go
+   writeSetCookiesTests and TestCookieSanitize*, jshttp/cookie invalid name,
+   value, domain and path lists): names, values, Domain and Path are emitted
+   verbatim, including ';' and spaces, so "Domain=example.com; Path=/" or
+   "Path=/; Path=/sensitive-data" inject attributes. Only an empty name is
+   rejected (see below). Encrypted cookies are base64url and unaffected;
+   names, Domain, Path and values passed to [Dream.set_cookie ~encrypt:false]
+   are not.
+
+   Decision needed: raise Invalid_argument (jshttp), sanitize (Go removes
+   invalid bytes and quotes values containing spaces or commas), or drop the
+   attribute or cookie (Go, for invalid domains and names). Part of this was
+   reported privately as a security issue; the decision waits for that
+   report. *)
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
@@ -229,6 +247,13 @@ let to_form_urlencoded dictionary =
   |> List.map (fun (name, value) -> name, [value])
   |> Uri.encoded_of_query
 
+(* Decision needed (test/expect/pure/formats/form_urlencoded/imported.ml):
+   "&" decodes to two ("", "") pairs, and "a=b&c=d&" gains a trailing one.
+   WHATWG (web-platform-tests), CPython and Node all skip empty pieces. This
+   reaches [Dream.form] and [Dream.all_queries]. [Uri.query_of_encoded] also
+   splits values on ',', hence the rejoin below. Skipping empty pieces is the
+   better behaviour, but changes the fields existing apps receive for such
+   input. *)
 let from_form_urlencoded string =
   if string = "" then
     []
@@ -260,6 +285,15 @@ let split_origin_form string =
       String.sub string (i + 1) (String.length string - i - 1)
     | None -> string, ""
   in
+  (* Decision needed (test/expect/server/router_imported.ml,
+     test/expect/pure/formats/target/imported.ml): decoding turns "%2e%2e" into
+     "..", and [from_path] below drops empty segments. So "/a/../c" binds a
+     route parameter to "..", "/static/%2e%2e/etc/passwd" reaches a "**"
+     handler as "/../etc/passwd", and "/x//z" matches "/x/z" with no redirect.
+     [Dream.static] rejects such paths itself; other "**" handlers do not.
+     Options: redirect to the cleaned path (Go), answer 400 (Plug, send,
+     actix), or leave it to handlers and document it. Interacts with
+     [Dream.trailing_slash]. *)
   let path =
     String.split_on_char '/' path
     |> List.map (fun segment ->
