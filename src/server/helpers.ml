@@ -86,7 +86,7 @@ let redirect ?status ?code ?headers _request location =
     | _ -> status
   in
   let response = response_with_body ?status ?code ?headers "" in
-  Message.set_header response "Location" location;
+  Message.set_header response "Location" (Formats.to_uri_reference location);
   Lwt.return response
 
 let stream ?status ?code ?headers ?(close = true) callback =
