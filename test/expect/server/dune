@@ -5,6 +5,7 @@
   dream
   dream-pure
   dream.server
+  logs
   lwt
   lwt.unix
   str
