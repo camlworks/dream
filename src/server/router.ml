@@ -26,9 +26,9 @@ type token =
   | Param of string
   | Wildcard of string
 
-(* A parameter name may appear only once in a pattern, as in Go and
-   httprouter, since [param] can return only one of the values. A route under a
-   scope may still bind a name of the scope's prefix again, and shadow it. *)
+(* A parameter name may appear only once in a pattern, as in Go's ServeMux,
+   since [param] can return only one of the values. A route under a scope may
+   still bind a name of the scope's prefix again, and shadow it. *)
 let check_duplicate_params route tokens =
   ignore @@ List.fold_left (fun names -> function
     | Param name ->
