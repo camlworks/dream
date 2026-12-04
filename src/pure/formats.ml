@@ -157,6 +157,13 @@ let to_set_cookie
   if name = "" then
     invalid_arg "Dream.to_set_cookie: empty cookie name";
 
+  (* User agents ignore a cookie whose Domain is not ASCII (RFC 10025 §5.7, step
+     8), so an internationalized domain name must be passed as an A-label. Not
+     String.exists, which needs OCaml 4.13; dream-pure supports 4.08. *)
+  Option.iter (String.iter (fun c ->
+    if Char.code c > 127 then
+      invalid_arg "Dream.to_set_cookie: non-ASCII domain")) domain;
+
   let expires =
     match Option.bind expires to_http_date with
     | None -> ""

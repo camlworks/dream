@@ -78,7 +78,7 @@ let%expect_test _ =
   [%expect {|
     "a=b; Domain=example.com"
     "a=b; Domain=xn--n3h.com"
-    "a=b; Domain=\226\152\131.com" |}]
+    Invalid_argument "Dream.to_set_cookie: non-ASCII domain" |}]
 
 let day = 60. *. 60. *. 24.
 let month = day *. 30.
