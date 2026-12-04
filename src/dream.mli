@@ -1453,6 +1453,16 @@ val router : route list -> handler
     because, in the future, it may be possible to query routes for site
     structure metadata.
 
+    Routes are tried in the order given, and the first one that matches
+    handles the request, even if a later route is more specific. The one
+    exception is [`HEAD]: a matching {!Dream.head} route is preferred, as
+    described above. Matching is case-sensitive, and a path that matches no
+    route only by case or by a trailing slash gets [404 Not Found], not a
+    redirect. A parameter is a whole path component: there are no parameters
+    within a component, such as ["/user_:name"]. A route ending in [**]
+    matches any rest, including an empty one: ["/src/**"] matches ["/src/"],
+    leaving the rest ["/"] to the next handler, but does not match ["/src"].
+
     Note: routes that end with [/] and routes that don't end with [/] are
     {{:https://github.com/camlworks/dream/issues/244#issuecomment-1511624682}
     different}. *)
@@ -1629,7 +1639,13 @@ val static :
 
     {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get [404
     Not Found]. The loader runs for both. For [`HEAD], its response body is
-    discarded. *)
+    discarded.
+
+    {!Dream.static} and {!Dream.from_filesystem} do not support range
+    requests. They ignore [Range:] and [If-Range:] and send the whole file:
+    [200 OK], unless a precondition above gives [304 Not Modified]. A custom
+    loader sees the request and may answer a range itself; its response is
+    passed through unchanged. *)
 
 val from_filesystem : string -> string -> handler
 (** [Dream.from_filesystem local_directory path request] responds with a file
