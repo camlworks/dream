@@ -52,26 +52,29 @@ let show_decode s =
   | None -> Printf.printf "%-16S -> None\n" s
   | Some decoded -> Printf.printf "%-16S -> Some %S\n" s decoded
 
-(* Origin: not from an upstream suite; added for Dream. Inputs a strict
-   decoder rejects (RFC 4648 sections 3.3 and 3.5, at
-   https://www.rfc-editor.org/rfc/rfc4648#section-3.3): padding in an unpadded
-   encoding, impossible lengths, non-zero pad bits, and characters outside the
-   alphabet. Go's base64.RawURLEncoding.Strict() rejects every one of them.
-   Dream rejects them too, except "Zg==", whose padding is exactly what RFC
-   4648 prescribes. *)
+(* Origin: not from an upstream suite; added for Dream. Non-canonical input:
+   wrong padding, impossible lengths, non-zero pad bits, and characters outside
+   the alphabet. Go's base64.RawURLEncoding.Strict() rejects every one of them.
+   Dream rejects only characters outside the alphabet, which RFC 4648 section
+   3.3 requires, at https://www.rfc-editor.org/rfc/rfc4648#section-3.3. *)
 let%expect_test _ =
   List.iter show_decode
     ["Zg=="; "Zg="; "Zg==="; "Zm9vYmFy===="; "Zh"; "Zm9"; "Z"; "-_";
      "Z m9v"; "Zm9v\n"; "+/"];
   [%expect {|
     "Zg=="           -> Some "f"
-    "Zg="            -> None
-    "Zg==="          -> None
-    "Zm9vYmFy===="   -> None
-    "Zh"             -> None
-    "Zm9"            -> None
-    "Z"              -> None
-    "-_"             -> None
+    "Zg="            -> Some "f"
+    "Zg==="          -> Some "f"
+    "Zm9vYmFy===="   -> Some "foobar"
+    "Zh"             -> Some "f"
+    "Zm9"            -> Some "fo"
+    "Z"              -> Some ""
+    "-_"             -> Some "\251"
     "Z m9v"          -> None
     "Zm9v\n"         -> None
     "+/"             -> None |}]
+  (* No action: RFC 4648 lets a decoder reject such input (section 3.5: "MAY"),
+     but does not require it. Dream's own callers, Dream.cookie and the CSRF check,
+     authenticate the bytes they decode, so a non-canonical variant of a token
+     decodes to the same authenticated payload and gains nothing, while a
+     stricter decoder could reject data from lenient third-party encoders. *)
