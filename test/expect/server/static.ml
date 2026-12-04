@@ -176,7 +176,7 @@ let%expect_test _ =
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 (* Origin: not from an upstream suite; added for Dream. An exact match, two
    identical invalid strings that must not count as dates, the same date in
-   RFC 850 and asctime formats, and a lowercase date *)
+   RFC 850 and asctime formats, and a lowercase date. *)
 let%expect_test _ =
   conditional ~last_modified:lm0 ["If-Modified-Since", lm0];
   conditional ~last_modified:"foo" ["If-Modified-Since", "foo"];
@@ -214,6 +214,25 @@ let%expect_test _ =
     200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00"
     200  If-Modified-Since: "Friday, 31-Dec-99 23:59:59 GMT"
     304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:01 GMT" |}]
+
+(* Origin: not from an upstream suite; added for Dream. An If-None-Match with
+   no entity-tags (empty, blank, or only a comma), and an If-None-Match with no
+   ETag in the response, each with a matching If-Modified-Since.
+   If-None-Match takes precedence. *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", ""; "If-Modified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", " "; "If-Modified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", ","; "If-Modified-Since", lm0];
+  conditional ~last_modified:lm0
+    ["If-None-Match", "\"foo\""; "If-Modified-Since", lm0];
+  [%expect {|
+    200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: " ", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
 (* Origin: not from an upstream suite; added for Dream. A quoted ETag
    containing a comma, which RFC 9110 §8.8.3 allows and only a custom loader
