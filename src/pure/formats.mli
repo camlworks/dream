@@ -13,6 +13,7 @@ val html_escape : string -> string
 val to_base64url : string -> string
 val from_base64url : string -> string option
 val to_percent_encoded : ?international:bool -> string -> string
+val to_uri_reference : string -> string
 val from_percent_encoded : string -> string
 val to_form_urlencoded : (string * string) list -> string
 val from_form_urlencoded : string -> (string * string) list
