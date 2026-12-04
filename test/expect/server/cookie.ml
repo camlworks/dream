@@ -160,4 +160,6 @@ let%expect_test _ =
     set "foo" (String.make 4093 'a') ~path:(Some "/");
     set "foo" (String.make 4094 'a') ~path:(Some "/");
     set "foo" "bar" ~path:(Some ("/" ^ String.make 1024 'p')));
-  [%expect {| |}]
+  [%expect {|
+    warning dream.cookie: Cookie 'foo': name and value are 4097 octets; user agents drop cookies over 4096
+    warning dream.cookie: Cookie 'foo': Path is 1025 octets; user agents ignore attributes over 1024 |}]

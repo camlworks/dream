@@ -623,6 +623,12 @@ module Make
       Specify {!Dream.run} argument [~secret], or the Web app will not be able to
       decrypt cookies from prior starts.
 
+      User agents ignore a cookie whose name and value together are longer
+      than 4096 octets, and an attribute value longer than 1024 octets, without
+      telling the server. {!Dream.set_cookie} logs a warning in either case.
+      Encryption makes a value about a third longer, plus about 40 octets. See
+      {{:https://www.rfc-editor.org/rfc/rfc10025#section-5.6} RFC 10025 §5.6}.
+
       See example
       {{:https://github.com/camlworks/dream/tree/master/example/c-cookie#folders-and-files}
       [c-cookie]}.

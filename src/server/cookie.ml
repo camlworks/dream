@@ -26,6 +26,30 @@ let all_cookies request =
   |> List.map Formats.from_cookie
   |> List.flatten
 
+let log =
+  Log.sub_log "dream.cookie"
+
+(* User agents ignore a cookie whose name and value together are longer than
+   4096 octets, and an attribute value longer than 1024 octets (RFC 10025
+   section 5.6), without telling the server. Only Domain and Path can be that
+   long. *)
+let warn_if_too_large request name value domain path =
+  let length = String.length name + String.length value in
+  if length > 4096 then
+    log.warning (fun log -> log ~request
+      ("Cookie '%s': name and value are %i octets; " ^^
+       "user agents drop cookies over 4096")
+      name length);
+  let check attribute = function
+    | Some value when String.length value > 1024 ->
+      log.warning (fun log -> log ~request
+        "Cookie '%s': %s is %i octets; user agents ignore attributes over 1024"
+        name attribute (String.length value))
+    | _ -> ()
+  in
+  check "Domain" domain;
+  check "Path" path
+
 let infer_cookie_prefix prefix domain path secure =
   match prefix, domain, path, secure with
     | Some (Some `Host), _, _, _ -> "__Host-"
@@ -123,6 +147,8 @@ let set_cookie
     else
       value
   in
+
+  warn_if_too_large request name value domain path;
 
   let set_cookie =
     Formats.to_set_cookie
