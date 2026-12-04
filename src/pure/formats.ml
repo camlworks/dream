@@ -219,6 +219,17 @@ let to_percent_encoded ?(international = true) string =
   in
   Uri.pct_encode ~component string
 
+(* [Location] is a URI-reference (RFC 9110 section 10.2.2), so it may only
+   contain the characters of RFC 3986. Percent-encode the others: controls
+   (which would also allow header injection), space, non-ASCII bytes, and the
+   characters RFC 3986 excludes. Leave the URI syntax and existing percent
+   escapes untouched, so that callers passing an already-encoded location get
+   the same bytes back. *)
+let to_uri_reference =
+  let component = `Custom (`Path, ":/?#[]@%", "") in
+  fun string ->
+    Uri.pct_encode ~component string
+
 let from_percent_encoded string =
   Uri.pct_decode string
 
