@@ -74,7 +74,7 @@ let%expect_test _ =
     "Zm9v\n"         -> None
     "+/"             -> None |}]
   (* No action: RFC 4648 lets a decoder reject such input (section 3.5: "MAY"),
-     but does not require it. Dream's own callers, Dream.cookie and the CSRF check,
-     authenticate the bytes they decode, so a non-canonical variant of a token
-     decodes to the same authenticated payload and gains nothing, while a
+     but does not require it. Dream's own callers, Dream.cookie and the CSRF
+     check, authenticate the bytes they decode, so a non-canonical variant of a
+     token decodes to the same authenticated payload and gains nothing, while a
      stricter decoder could reject data from lenient third-party encoders. *)
