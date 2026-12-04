@@ -150,8 +150,8 @@ let%expect_test _ =
   List.iter (request routes)
     ["/"; "/cmd/test/"; "/cmd/test"; "/cmd/test/3"; "/src/";
      "/src/some/file.png"; "/search/";
-     "/search/someth!ng+in+\xc3\xbcn\xc3\xacc\xc3\xb3d\xc3\xa9";
-     "/search/someth!ng+in+\xc3\xbcn\xc3\xacc\xc3\xb3d\xc3\xa9/";
+     "/search/someth!ng+in+\xc3\xbcn\xc3\xaccod\xc3\xa9";
+     "/search/someth!ng+in+\xc3\xbcn\xc3\xaccod\xc3\xa9/";
      "/user_gopher"; "/user_gopher/about"; "/files/js/inc/framework.js";
      "/info/gordon/public"; "/info/gordon/project/go"];
   [%expect {|
@@ -162,15 +162,16 @@ let%expect_test _ =
     "/src/"                          -> src/** path="/"
     "/src/some/file.png"             -> src/** path="/some/file.png"
     "/search/"                       -> search/
-    "/search/someth!ng+in+\195\188n\195\172c\195\179d\195\169" -> search/:query query="someth!ng+in+\195\188n\195\172c\195\179d\195\169"
-    "/search/someth!ng+in+\195\188n\195\172c\195\179d\195\169/" -> 404
+    "/search/someth!ng+in+\195\188n\195\172cod\195\169" -> search/:query query="someth!ng+in+\195\188n\195\172cod\195\169"
+    "/search/someth!ng+in+\195\188n\195\172cod\195\169/" -> 404
     "/user_gopher"                   -> 404
     "/user_gopher/about"             -> 404
     "/files/js/inc/framework.js"     -> files/:dir/** dir="js" path="/inc/framework.js"
     "/info/gordon/public"            -> info/:user/public user="gordon"
     "/info/gordon/project/go"        -> info/:user/project/:project user="gordon" project="go" |}]
-  (* Upstream (httprouter): "/user_gopher" matches "/user_:name" with
-     name=gopher; Dream has no mid-segment parameters. No action: a parameter
+  (* Upstream (httprouter): "/user_gopher" and "/user_gopher/about" match
+     "/user_:name" and "/user_:name/about" with name=gopher; Dream has no
+     mid-segment parameters. No action: a parameter
      is a whole path component, by design (see Dream.router). *)
 
 (* Origin: matchit tests/match.rs, double_overlap (L247). *)
@@ -198,10 +199,9 @@ let%expect_test _ =
     "/other/an_object/1"             -> /other/an_object/:id id="1"
     "/other/static/path"             -> /other/static/path
     "/other/long/static/path/"       -> /other/long/static/path/ |}]
-  (* Upstream (matchit): "/secret/978" goes to the static route "/secret/978",
-     "/other/an_object/1" to "/other/an_object/:id", and "/other/static/path"
-     to its static route. No action: Dream picks the first matching route, by
-     design (see Dream.router). *)
+  (* Upstream (matchit): "/secret/978" goes to the static route "/secret/978".
+     No action: Dream picks the first matching route, by design (see
+     Dream.router). *)
 
 (* Origin: matchit tests/match.rs, catchall_off_by_one (L294). *)
 let%expect_test _ =
@@ -254,9 +254,10 @@ let%expect_test _ =
     "/xxx/"                          -> ** path="/xxx/"
     "/xxx"                           -> ** path="/xxx" |}]
   (* Upstream (matchit): each static route matches itself, "" is not found,
-     and "/xxx/" goes to "/xxx/". In an HTTP request, "/???" is the path "/"
-     with the query "??". No action: Dream picks the first matching route, by
-     design (see Dream.router), and reads the empty path as "/". *)
+     "/xxx/y" goes to "/xxx/{*x}" and "/xxx/" to "/xxx/". In an HTTP request,
+     "/???" is the path "/" with the query "??". No action: Dream picks the
+     first matching route, by design (see Dream.router), and reads the empty
+     path as "/". *)
 
 (* Origin: matchit tests/match.rs, missing_trailing_slash_param (L342),
    extra_trailing_slash_param (L358), missing_trailing_slash_catch_all (L370)

@@ -93,8 +93,9 @@ let%expect_test _ =
   (* Upstream (fresh): stale (200) without a precondition, on a mismatch, and
      without an ETag; "*" is ignored unless it is the only value, so
      "*, \"bar\"" is stale. Go, by contrast, matches "*" anywhere. No action:
-     Dream agrees with fresh. The header is invalid, since RFC 9110 §13.1.2
-     allows "*" only on its own, and the references disagree on it. *)
+     Dream agrees with fresh, and with RFC 9110 §13.1.2. Such a value is
+     neither "*" nor a list of entity-tags, so the condition is true (step 3)
+     and the full response is sent. *)
 
 (* Origin: jshttp/fresh test/fresh.js, "when requested with Cache-Control:
    no-cache" (L172-L193). *)
