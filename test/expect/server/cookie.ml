@@ -131,3 +131,35 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     __Host-=v; Path=/; HttpOnly; SameSite=Lax
     |}]
+
+
+
+(* User agents ignore a cookie whose name and value together are longer than
+   4096 octets, and an attribute value longer than 1024 octets (RFC 10025 §5.6),
+   without telling the server. *)
+
+(* Prints warnings, which the tests otherwise don't report. *)
+let with_warnings f =
+  Logs.set_reporter {Logs.report = fun src level ~over k format ->
+    format (fun ?header:_ ?tags:_ format ->
+      Format.kfprintf (fun _ -> over (); k ()) Format.std_formatter
+        ("%s %s: " ^^ format ^^ "@.")
+        (Logs.level_to_string (Some level)) (Logs.Src.name src))};
+  Fun.protect f ~finally:(fun () -> Logs.set_reporter Logs.nop_reporter)
+
+(* Origin: Werkzeug test_http.py, test_cookie_maxsize (L473), adapted to
+   Dream.set_cookie, at
+   https://github.com/pallets/werkzeug/blob/0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f/tests/test_http.py#L473
+   Then an over-long Path. *)
+let%expect_test _ =
+  with_warnings (fun () ->
+    let set ~path name value =
+      Dream.set_cookie ~encrypt:false ~path
+        (Dream.response "") (Dream.request "") name value
+    in
+    set "foo" (String.make 4093 'a') ~path:(Some "/");
+    set "foo" (String.make 4094 'a') ~path:(Some "/");
+    set "foo" "bar" ~path:(Some ("/" ^ String.make 1024 'p')));
+  [%expect {|
+    warning dream.cookie: Cookie 'foo': name and value are 4097 octets; user agents drop cookies over 4096
+    warning dream.cookie: Cookie 'foo': Path is 1025 octets; user agents ignore attributes over 1024 |}]
