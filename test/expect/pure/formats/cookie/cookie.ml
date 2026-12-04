@@ -66,6 +66,20 @@ let%expect_test _ =
     "==="
     ";=;" |}]
 
+(* User agents ignore a cookie whose Domain is not ASCII (RFC 10025 §5.7, step
+   8), so a domain name must be passed as an A-label. *)
+
+(* Origin: not from an upstream suite; added for Dream. *)
+let%expect_test _ =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"example.com");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"xn--n3h.com");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "a" "b" ~domain:"\xe2\x98\x83.com");
+  [%expect {|
+    "a=b; Domain=example.com"
+    "a=b; Domain=xn--n3h.com"
+    "a=b; Domain=\226\152\131.com" |}]
+
 let day = 60. *. 60. *. 24.
 let month = day *. 30.
 
