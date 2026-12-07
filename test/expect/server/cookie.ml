@@ -129,5 +129,5 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
-    __Host-=v; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
     |}]

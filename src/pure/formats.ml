@@ -148,6 +148,11 @@ let from_http_date string =
 
 
 
+let starts_with ~prefix string =
+  let prefix_length = String.length prefix in
+  String.length string >= prefix_length
+  && String.sub string 0 prefix_length = prefix
+
 let for_all predicate string =
   Seq.for_all predicate (String.to_seq string)
 
@@ -214,6 +219,17 @@ let validate_path path =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie path %S" path)
 
+let validate_prefix name ~secure ~domain ~path =
+  if starts_with ~prefix:"__Secure-" name && not secure then
+    invalid_arg
+      "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute";
+  if starts_with ~prefix:"__Host-" name
+    && not (secure && domain = None && path = Some "/")
+  then
+    invalid_arg
+      ("Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, "
+       ^ "and no Domain")
+
 (* 1601-01-01T00:00:00Z and 9999-12-31T23:59:59Z. *)
 let first_cookie_date = -11644473600.
 let last_cookie_date = 253402300799.
@@ -222,16 +238,23 @@ let last_cookie_date = 253402300799.
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
 let to_set_cookie
-    ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+    ?expires ?max_age ?domain ?path ?(secure = false) ?(http_only = false)
+    ?same_site name value =
 
   validate_name name;
   validate_value value;
   Option.iter validate_domain domain;
   Option.iter validate_path path;
 
+  validate_prefix name ~secure ~domain ~path;
+
   if String.length name + String.length value > 4096 then
     invalid_arg
       "Dream.to_set_cookie: cookie name and value exceed 4096 bytes";
+
+  if same_site = Some `None && not secure then
+    invalid_arg
+      "Dream.to_set_cookie: SameSite=None requires the Secure attribute";
 
   let expires =
     match expires with
@@ -277,17 +300,9 @@ let to_set_cookie
     | Some path -> Printf.sprintf "; Path=%s" path
   in
 
-  let secure =
-    match secure with
-    | Some true -> "; Secure"
-    | _ -> ""
-  in
+  let secure_av = if secure then "; Secure" else "" in
 
-  let http_only =
-    match http_only with
-    | Some true -> "; HttpOnly"
-    | _ -> ""
-  in
+  let http_only_av = if http_only then "; HttpOnly" else "" in
 
   let same_site =
     match same_site with
@@ -298,7 +313,7 @@ let to_set_cookie
   in
 
   Printf.sprintf "%s=%s%s%s%s%s%s%s%s"
-    name value expires max_age domain path secure http_only same_site
+    name value expires max_age domain path secure_av http_only_av same_site
 
 
 

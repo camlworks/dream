@@ -244,18 +244,43 @@ let%expect_test _ =
   show @@ Dream.to_set_cookie "a" "b" ~http_only:true;
   [%expect {|
     "a=b; Secure"
-    "a=b; HttpOnly" |}]
+    "a=b; HttpOnly"
+    |}]
 
-let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b" ~same_site:`Strict;
-  show @@ Dream.to_set_cookie "a" "b" ~same_site:`Lax;
-  show @@ Dream.to_set_cookie "a" "b" ~same_site:`None;
+let%expect_test "SameSite validation" =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~same_site:`Strict);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~same_site:`Lax);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~same_site:`None);
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "a" "b" ~same_site:`None ~secure:true);
   [%expect {|
     "a=b; SameSite=Strict"
     "a=b; SameSite=Lax"
-    "a=b; SameSite=None" |}]
+    Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
+    "a=b; Secure; SameSite=None"
+    |}]
 
-
+let%expect_test "cookie prefix validation" =
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__Secure-a" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "__Secure-a" "b");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/x");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/"
+      ~domain:"example.com");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__Host-a" "b" ~path:"/");
+  [%expect {|
+    "__Secure-a=b; Secure"
+    Invalid_argument "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
+    "__Host-a=b; Path=/; Secure"
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
+    |}]
 
 let%expect_test "cookie field size limits" =
   let label length = String.make length 'a' in
