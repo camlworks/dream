@@ -184,12 +184,25 @@ let%expect_test "Domain validation" =
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\\195\\169.com\""
     |}]
 
-let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b" ~path:"abc";
-  show @@ Dream.to_set_cookie "a" "b" ~path:"";
+let%expect_test "Path validation" =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"abc");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/foo/bar");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/foo=bar");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/a;b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/a\x00b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/a\r\nb");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/\xc3\xa9");
   [%expect {|
     "a=b; Path=abc"
-    "a=b; Path=" |}]
+    "a=b; Path="
+    "a=b; Path=/foo/bar"
+    "a=b; Path=/foo=bar"
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a;b\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a\\000b\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a\\r\\nb\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/\\195\\169\""
+    |}]
 
 let%expect_test _ =
   show @@ Dream.to_set_cookie "a" "b" ~secure:true;

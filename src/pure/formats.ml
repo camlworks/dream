@@ -204,6 +204,16 @@ let validate_domain domain =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie domain %S" domain)
 
+(* RFC 10025 §4.1.1 av-octet. *)
+let is_av_octet = function
+  | '\x20' .. '\x3A' | '\x3C' .. '\x7E' -> true
+  | _ -> false
+
+let validate_path path =
+  if String.length path > 1024 || not (for_all is_av_octet path) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie path %S" path)
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
@@ -213,6 +223,7 @@ let to_set_cookie
   validate_name name;
   validate_value value;
   Option.iter validate_domain domain;
+  Option.iter validate_path path;
 
   let expires =
     match Option.bind expires to_http_date with
