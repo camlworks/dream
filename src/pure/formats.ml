@@ -251,7 +251,18 @@ let to_set_cookie
   let max_age =
     match max_age with
     | None -> ""
-    | Some seconds -> Printf.sprintf "; Max-Age=%.0f" (floor seconds)
+    | Some seconds ->
+      let invalid () =
+        invalid_arg (Printf.sprintf
+          "Dream.to_set_cookie: invalid Max-Age %g" seconds)
+      in
+      match classify_float seconds with
+      | FP_nan | FP_infinite -> invalid ()
+      | FP_normal | FP_subnormal | FP_zero ->
+        let seconds = floor seconds in
+        if seconds <= 0. then
+          invalid ();
+        Printf.sprintf "; Max-Age=%.0f" seconds
   in
 
   let domain =

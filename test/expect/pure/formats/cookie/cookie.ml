@@ -161,24 +161,35 @@ let%expect_test "expiration bounds" =
     "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
     |}]
 
-let%expect_test _ =
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:1.;
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:42.;
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:(-1.);
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:0.;
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:1.4;
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:1.6;
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:(-1.4);
-  show @@ Dream.to_set_cookie "a" "b" ~max_age:(-1.6);
+let%expect_test "Max-Age validation" =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:42.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:(-1.));
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:0.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1.4);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1.6);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:(-1.4));
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:0.4);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:nan);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:infinity);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:neg_infinity);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:34560001.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1e21);
   [%expect {|
     "a=b; Max-Age=1"
     "a=b; Max-Age=42"
-    "a=b; Max-Age=-1"
-    "a=b; Max-Age=0"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age -1"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0"
     "a=b; Max-Age=1"
     "a=b; Max-Age=1"
-    "a=b; Max-Age=-2"
-    "a=b; Max-Age=-2" |}]
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age -1.4"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0.4"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age nan"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age inf"
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age -inf"
+    "a=b; Max-Age=34560001"
+    "a=b; Max-Age=1000000000000000000000"
+    |}]
 
 let%expect_test "Domain validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"abc");
