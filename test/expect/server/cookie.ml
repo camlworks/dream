@@ -154,3 +154,32 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
     __Host-c=v; Path=/; Secure; HttpOnly; SameSite=None
     |}]
+
+(* The Http and Host-Http prefixes require Secure and HttpOnly. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Http)
+      response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Host_http)
+      response request "c" "v");
+  [%expect {|
+    __Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
+    __Host-Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
+    |}]
+
+(* Dream.cookie resolves the same new prefix variants as Dream.set_cookie. *)
+
+let%expect_test "Http cookie prefixes are read symmetrically" =
+  let get (prefix : [< `Host | `Secure | `Host_http | `Http ] option) header =
+    let request = Dream.request ~headers:["Cookie", header] "" in
+    Dream.cookie ~decrypt:false ~secure:true ~prefix request "c"
+    |> Option.value ~default:"<none>"
+  in
+  print_endline (get (Some `Http) "__Http-c=v");
+  print_endline (get (Some `Host_http) "__Host-Http-c=v");
+  [%expect {|
+    v
+    v
+    |}]

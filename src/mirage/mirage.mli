@@ -599,7 +599,7 @@ module Make
       {!Dream.cookie} to automatically undo the result. *)
 
   val set_cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?encrypt:bool ->
     ?expires:float ->
     ?max_age:float ->
@@ -634,11 +634,12 @@ module Make
       Raises [Invalid_argument] if the name, value, or any attribute is invalid.
       See {!Dream.to_set_cookie}.
 
-      - [~prefix] sets [__Host-], [__Secure-], or no prefix, from most secure to
-        least. A conforming client will refuse to accept the cookie if [~domain],
-        [~path], and [~secure] don't match the constraints implied by the prefix.
-        By default, {!Dream.set_cookie} chooses the most restrictive prefix based
-        on the other settings and the {!type-request}. See
+      - [~prefix] sets [__Host-Http-], [__Http-], [__Host-], [__Secure-], or no
+        prefix, from most secure to least. A conforming client will refuse to
+        accept the cookie if [~domain], [~path], [~secure], and [~http_only]
+        don't match the constraints implied by the prefix. By default,
+        {!Dream.set_cookie} chooses [__Host-] or [__Secure-] based on the
+        other settings. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.3}
         RFC 6265bis §4.1.3} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
@@ -705,7 +706,7 @@ module Make
       any inference. *)
 
   val drop_cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?domain:string ->
     ?path:string option ->
     ?secure:bool ->
@@ -722,7 +723,7 @@ module Make
       to {!Dream.set_cookie}, to make sure that the same cookie is deleted. *)
 
   val cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?decrypt:bool ->
     ?domain:string ->
     ?path:string option ->

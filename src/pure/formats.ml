@@ -219,16 +219,26 @@ let validate_path path =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie path %S" path)
 
-let validate_prefix name ~secure ~domain ~path =
-  if starts_with ~prefix:"__Secure-" name && not secure then
+let validate_prefix name ~secure ~http_only ~domain ~path =
+  if starts_with ~prefix:"__Host-Http-" name
+    && not (secure && http_only && domain = None && path = Some "/")
+  then
     invalid_arg
-      "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute";
+      ("Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, "
+       ^ "Path=/, and no Domain");
+  if starts_with ~prefix:"__Http-" name && not (secure && http_only) then
+    invalid_arg
+      ("Dream.to_set_cookie: __Http- cookie requires the Secure and HttpOnly "
+       ^ "attributes");
   if starts_with ~prefix:"__Host-" name
     && not (secure && domain = None && path = Some "/")
   then
     invalid_arg
       ("Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, "
-       ^ "and no Domain")
+       ^ "and no Domain");
+  if starts_with ~prefix:"__Secure-" name && not secure then
+    invalid_arg
+      "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
 
 (* 1601-01-01T00:00:00Z and 9999-12-31T23:59:59Z. *)
 let first_cookie_date = -11644473600.
@@ -246,7 +256,7 @@ let to_set_cookie
   Option.iter validate_domain domain;
   Option.iter validate_path path;
 
-  validate_prefix name ~secure ~domain ~path;
+  validate_prefix name ~secure ~http_only ~domain ~path;
 
   if String.length name + String.length value > 4096 then
     invalid_arg
