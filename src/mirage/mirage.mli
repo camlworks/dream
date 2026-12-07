@@ -631,6 +631,9 @@ module Make
       [~expires] and [~max_age] are independently useful. In particular, to delete
       a cookie, use [~expires:0.]
 
+      Raises [Invalid_argument] if the name, value, or any attribute is invalid.
+      See {!Dream.to_set_cookie}.
+
       - [~prefix] sets [__Host-], [__Secure-], or no prefix, from most secure to
         least. A conforming client will refuse to accept the cookie if [~domain],
         [~path], and [~secure] don't match the constraints implied by the prefix.
@@ -641,30 +644,39 @@ module Make
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
         MDN}. Without a prefix, the name must not be empty, or
         [Invalid_argument] is raised. This happens by default over plain HTTP.
-        See {!Dream.to_set_cookie}.
-      - [~encrypt:false] disables cookie encryption. In that case, you must make
-        sure that the cookie value does not contain [=], [;], or newlines. The
-        easiest way to do so is to pass the value through an encoder like
+        Explicitly requesting a prefix whose constraints are not met also raises
+        [Invalid_argument]. See {!Dream.to_set_cookie}.
+      - [~encrypt:false] disables cookie encryption. The value must then be a
+        valid cookie value: US-ASCII without semicolons, commas, whitespace,
+        quotes, backslashes, or control characters. The easiest way to ensure
+        this is to pass the value through an encoder like
         {!Dream.to_base64url}. See {!Dream.run} argument [~secret].
       - [~expires] sets the [Expires=] attribute. The value is compatible with
         {{:https://v2.ocaml.org/api/Unix.html#VALgettimeofday}
-        [Unix.gettimeofday]}. See
+        [Unix.gettimeofday]}. Dates outside the representable range
+        1601-01-01 to 9999-12-31 are clamped to it. A [NaN] date raises
+        [Invalid_argument]. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.1}
         RFC 6265bis §4.1.2.1} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~max_age] sets the [Max-Age=] attribute. See
+      - [~max_age] sets the [Max-Age=] attribute. It must be positive;
+        fractional seconds are rounded down. Values below one second or
+        non-finite values raise [Invalid_argument]. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.2}
         RFC 6265bis §4.1.2.2} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~domain] sets the [Domain=] attribute. See
+      - [~domain] sets the [Domain=] attribute. It must be a valid ASCII domain
+        name, or [Invalid_argument] is raised. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.3}
         RFC 6265bis §4.1.2.3} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Domain_attribute}
         MDN}.
       - [~path] sets the [Path=] attribute. By default, [Path=] set to the site
-        prefix in the {!type-request}, which is usually [/]. See
+        prefix in the {!type-request}, which is usually [/]. The path must not
+        contain semicolons, control characters, or non-ASCII bytes, and must be
+        at most 1024 bytes. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.4}
         RFC 6265bis §4.1.2.4} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Path_attribute}
@@ -681,8 +693,9 @@ module Make
         RFC 6265bis §4.1.2.6} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies}
         MDN}.
-      - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Strict]
-        by default. See
+      - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Lax]
+        by default. [SameSite=None] requires [~secure:true], or
+        [Invalid_argument] is raised. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.7}
         RFC 6265bis §4.1.2.7} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#SameSite_attribute}
@@ -2032,11 +2045,16 @@ module Make
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
       RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
-      Does not apply any encoding to names and values. Be sure to encode so that
-      names and values cannot contain `=`, `;`, or newline characters.
+      Does not apply any encoding to names and values. Names and values must
+      conform to RFC 10025 §4.1.1. Names must be non-empty tokens. Values may be
+      empty, contain `=`, or be enclosed in double quotes, but must otherwise
+      consist of `cookie-octet` characters.
 
-      Raises [Invalid_argument] if [name] is empty, because servers must not
-      produce nameless cookies. See
+      Raises [Invalid_argument] if any field or attribute is invalid. This
+      includes an empty name, a name or value containing invalid characters,
+      malformed domains or paths, values outside the representable ranges for
+      [Expires] or [Max-Age], cookie name prefix constraints, [SameSite=None]
+      without [Secure], and names plus values longer than 4096 bytes. See
       {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
       RFC 10025 §4.1.1}. *)
 
