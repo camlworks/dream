@@ -2476,10 +2476,14 @@ val to_set_cookie :
     {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
     RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
-    Does not apply any encoding to names and values. Names and values must
-    conform to RFC 10025 §4.1.1. Names must be non-empty tokens. Values may be
-    empty, contain `=`, or be enclosed in double quotes, but must otherwise
-    consist of `cookie-octet` characters.
+    Does not apply any encoding to names and values.
+
+    Names must be non-empty and may contain only visible ASCII characters,
+    excluding the delimiters `"(),/:;<=>?@[\]{}`.
+
+    Values may be empty or enclosed in double quotes. Apart from those quotes,
+    they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
+    and `\`. In particular, `=` is allowed.
 
     Raises [Invalid_argument] if any field or attribute is invalid. This
     includes an empty name, a name or value containing invalid characters,
