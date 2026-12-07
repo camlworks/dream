@@ -183,6 +183,27 @@ let validate_value value =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie value %S" value)
 
+(* RFC 10025 §4.1.1: domain-value is a <subdomain> as defined in RFC 1034
+   §3.5 and enhanced by RFC 1123 §2.1. A leading dot is accepted by user
+   agents (§5.6.3) but is not part of the server-side grammar, so it is
+   rejected here. *)
+let validate_domain domain =
+  let valid_label label =
+    let length = String.length label in
+    length > 0 && length <= 63
+    && label.[0] <> '-' && label.[length - 1] <> '-'
+    && for_all (function
+      | '0' .. '9' | 'A' .. 'Z' | 'a' .. 'z' | '-' -> true
+      | _ -> false) label
+  in
+  let length = String.length domain in
+  if length = 0 || length > 255
+    || domain.[0] = '.' || domain.[length - 1] = '.'
+    || not (List.for_all valid_label (String.split_on_char '.' domain))
+  then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie domain %S" domain)
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
@@ -191,6 +212,7 @@ let to_set_cookie
 
   validate_name name;
   validate_value value;
+  Option.iter validate_domain domain;
 
   let expires =
     match Option.bind expires to_http_date with
