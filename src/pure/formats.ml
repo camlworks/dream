@@ -225,6 +225,10 @@ let to_set_cookie
   Option.iter validate_domain domain;
   Option.iter validate_path path;
 
+  if String.length name + String.length value > 4096 then
+    invalid_arg
+      "Dream.to_set_cookie: cookie name and value exceed 4096 bytes";
+
   let expires =
     match Option.bind expires to_http_date with
     | None -> ""

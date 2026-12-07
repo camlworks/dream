@@ -49,6 +49,11 @@ let show_or_exn f =
   | exception Invalid_argument message ->
     Printf.printf "Invalid_argument %S\n" message
 
+let show_invalid f =
+  match f () with
+  | _ -> print_endline "accepted"
+  | exception Invalid_argument _ -> print_endline "Invalid_argument"
+
 let%expect_test "cookie name and value validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "" "");
@@ -221,6 +226,35 @@ let%expect_test _ =
     "a=b; SameSite=None" |}]
 
 
+
+let%expect_test "cookie field size limits" =
+  let label length = String.make length 'a' in
+  show_invalid (fun () ->
+    Dream.to_set_cookie (String.make 4095 'a') "b");
+  show_invalid (fun () ->
+    Dream.to_set_cookie (String.make 4096 'a') "b");
+  show_invalid (fun () ->
+    Dream.to_set_cookie "a" "b" ~path:(String.make 1024 '/'));
+  show_invalid (fun () ->
+    Dream.to_set_cookie "a" "b" ~path:(String.make 1025 '/'));
+  show_invalid (fun () ->
+    Dream.to_set_cookie "a" "b" ~domain:(label 64 ^ ".com"));
+  show_invalid (fun () ->
+    Dream.to_set_cookie "a" "b"
+      ~domain:(String.concat "." [label 63; label 63; label 63; label 63]));
+  show_invalid (fun () ->
+    Dream.to_set_cookie "a" "b"
+      ~domain:(String.concat "."
+        [label 63; label 63; label 63; label 62; label 1]));
+  [%expect {|
+    accepted
+    Invalid_argument
+    accepted
+    Invalid_argument
+    Invalid_argument
+    accepted
+    Invalid_argument
+    |}]
 
 (* A cookie value may contain '='. *)
 
