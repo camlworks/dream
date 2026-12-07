@@ -131,3 +131,26 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
     |}]
+
+(* Dream.set_cookie applies the same field validation as Dream.to_set_cookie. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~domain:"" response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~path:(Some "/a;b") response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~max_age:0. response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) response request
+      "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) ~secure:true
+      response request "c" "v");
+  [%expect {|
+    Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a;b\""
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0"
+    Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
+    __Host-c=v; Path=/; Secure; HttpOnly; SameSite=None
+    |}]
