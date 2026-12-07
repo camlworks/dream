@@ -148,14 +148,49 @@ let from_http_date string =
 
 
 
+let for_all predicate string =
+  Seq.for_all predicate (String.to_seq string)
+
+(* RFC 9110 §5.6.2 token. *)
+let is_token_character = function
+  | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
+  | '`' | '|' | '~'
+  | '0' .. '9' | 'A' .. 'Z' | 'a' .. 'z' ->
+    true
+  | _ -> false
+
+(* RFC 10025 §4.1.1 cookie-octet. *)
+let is_cookie_octet = function
+  | '\x21' | '\x23' .. '\x2B' | '\x2D' .. '\x3A' | '\x3C' .. '\x5B'
+  | '\x5D' .. '\x7E' ->
+    true
+  | _ -> false
+
+let validate_name name =
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
+  if not (for_all is_token_character name) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie name %S" name)
+
+let validate_value value =
+  let length = String.length value in
+  let is_quoted = length >= 2 && value.[0] = '"' && value.[length - 1] = '"' in
+  let content =
+    if is_quoted then String.sub value 1 (length - 2) else value
+  in
+  if not (for_all is_cookie_octet content) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie value %S" value)
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
 
-  if name = "" then
-    invalid_arg "Dream.to_set_cookie: empty cookie name";
+  validate_name name;
+  validate_value value;
 
   let expires =
     match Option.bind expires to_http_date with

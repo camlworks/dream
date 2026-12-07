@@ -49,7 +49,7 @@ let show_or_exn f =
   | exception Invalid_argument message ->
     Printf.printf "Invalid_argument %S\n" message
 
-let%expect_test _ =
+let%expect_test "cookie name and value validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "" "");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "");
@@ -57,14 +57,41 @@ let%expect_test _ =
   show_or_exn (fun () -> Dream.to_set_cookie "" "b" ~secure:true);
   show_or_exn (fun () -> Dream.to_set_cookie "=" "=");
   show_or_exn (fun () -> Dream.to_set_cookie ";" ";");
+  show_or_exn (fun () -> Dream.to_set_cookie "a=b" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a b" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a\r\n" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a\x80" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b;");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b c");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b,");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b\\c");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b\r\nX: y");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "\"b\"");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "\"b");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b=");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "\x80");
   [%expect {|
     "a=b"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "a="
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
-    "==="
-    ";=;" |}]
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \"=\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \";\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \"a=b\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \"a b\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \"a\\r\\n\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie name \"a\\128\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"b;\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"b c\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"b,\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"b\\\\c\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"b\\r\\nX: y\""
+    "a=\"b\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"\\\"b\""
+    "a=b="
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"\\128\""
+    |}]
 
 let day = 60. *. 60. *. 24.
 let month = day *. 30.
