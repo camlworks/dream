@@ -56,9 +56,9 @@ let from_cookie s =
    as opaque, because then only Dream has to deal with its own cookies. *)
 
 (* HTTP-date in IMF-fixdate form, e.g. [Sun, 06 Nov 1994 08:49:37 GMT]. This is
-   the format of [Expires] in [Set-Cookie:] (RFC 6265 §4.1.1) and of HTTP header
-   dates such as [Last-Modified:] (RFC 9110 §5.6.7). Returns [None] if [seconds]
-   is not representable as a date. *)
+   the format of [Expires] in [Set-Cookie:] (RFC 10025 §4.1.1) and of HTTP
+   header dates such as [Last-Modified:] (RFC 9110 §5.6.7). Returns [None] if
+   [seconds] is not representable as a date. *)
 let to_http_date seconds =
   match Ptime.of_float_s seconds with
   | None -> None
@@ -77,7 +77,7 @@ let to_http_date seconds =
       | _ -> assert false
     in
     (* [Ptime.to_date_time] docs give range 0..60 for [ss], accounting for
-       leap seconds. However, RFC 6265 §5.1.1 states:
+       leap seconds. However, RFC 10025 §5.1.1 states:
 
        5.  Abort these steps and fail to parse the cookie-date if:
 
@@ -85,7 +85,7 @@ let to_http_date seconds =
 
          (Note that leap seconds cannot be represented in this syntax.)
 
-       See https://tools.ietf.org/html/rfc6265#section-5.1.1.
+       See https://www.rfc-editor.org/rfc/rfc10025#section-5.1.1.
 
        Even though [Ptime.to_date_time] time does not return leap seconds, in
        case I misunderstood the gmtime API, of system differences, or future
@@ -93,7 +93,7 @@ let to_http_date seconds =
     let seconds =
       if ss < 60 then ss else 59 [@coverage off]
     in
-    Some (Printf.sprintf "%s, %02i %s %i %02i:%02i:%02i GMT"
+    Some (Printf.sprintf "%s, %02i %s %04i %02i:%02i:%02i GMT"
       weekday d month y hh mm seconds)
 
 (* The three HTTP-date formats (RFC 9110 section 5.6.7): IMF-fixdate
@@ -214,6 +214,10 @@ let validate_path path =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie path %S" path)
 
+(* 1601-01-01T00:00:00Z and 9999-12-31T23:59:59Z. *)
+let first_cookie_date = -11644473600.
+let last_cookie_date = 253402300799.
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
@@ -230,9 +234,18 @@ let to_set_cookie
       "Dream.to_set_cookie: cookie name and value exceed 4096 bytes";
 
   let expires =
-    match Option.bind expires to_http_date with
+    match expires with
     | None -> ""
-    | Some date -> "; Expires=" ^ date
+    | Some seconds ->
+      let seconds =
+        if seconds < first_cookie_date then first_cookie_date
+        else if seconds > last_cookie_date then last_cookie_date
+        else seconds
+      in
+      match to_http_date seconds with
+      | None ->
+        invalid_arg "Dream.to_set_cookie: invalid expiration date"
+      | Some date -> "; Expires=" ^ date
   in
 
   let max_age =

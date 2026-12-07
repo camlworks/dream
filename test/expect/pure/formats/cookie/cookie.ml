@@ -101,7 +101,7 @@ let%expect_test "cookie name and value validation" =
 let day = 60. *. 60. *. 24.
 let month = day *. 30.
 
-let%expect_test _ =
+let%expect_test "valid expiration dates" =
   show @@ Dream.to_set_cookie "a" "b" ~expires:1616431310.;
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. -. day);
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. day);
@@ -140,7 +140,26 @@ let%expect_test _ =
     "a=b; Expires=Sat, 18 Sep 2021 16:41:50 GMT"
     "a=b; Expires=Mon, 18 Oct 2021 16:41:50 GMT"
     "a=b; Expires=Wed, 17 Nov 2021 16:41:50 GMT"
-    "a=b; Expires=Fri, 17 Dec 2021 16:41:50 GMT" |}]
+    "a=b; Expires=Fri, 17 Dec 2021 16:41:50 GMT"
+    |}]
+
+let%expect_test "expiration bounds" =
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:nan);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:(-11676096000.));
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:(-11644473600.));
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:253402300800.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:253370764800.);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:infinity);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:neg_infinity);
+  [%expect {|
+    Invalid_argument "Dream.to_set_cookie: invalid expiration date"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    "a=b; Expires=Fri, 31 Dec 9999 23:59:59 GMT"
+    "a=b; Expires=Fri, 01 Jan 9999 00:00:00 GMT"
+    "a=b; Expires=Fri, 31 Dec 9999 23:59:59 GMT"
+    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    |}]
 
 let%expect_test _ =
   show @@ Dream.to_set_cookie "a" "b" ~max_age:1.;
