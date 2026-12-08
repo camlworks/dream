@@ -99,9 +99,11 @@ to start this little interaction!
 <br>
 
 The total size of all flash messages attached to a request has a soft limit of
-about 3072 bytes. This is because cookies are generally limited to 4096 bytes,
+about 3000 bytes. This is because cookies are generally limited to 4096 bytes,
 and Dream ends up encrypting flash messages and encoding them in base64, which
-blows up their original size by 4/3.
+blows up their original size by 4/3. If flash messages are too large to fit in
+a cookie even after encryption, Dream logs an error and does not set the flash
+cookie, rather than failing the response.
 
 <br>
 

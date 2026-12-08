@@ -28,6 +28,8 @@ let all_cookies request =
 
 let infer_cookie_prefix prefix domain path secure =
   match prefix, domain, path, secure with
+    | Some (Some `Host_http), _, _, _ -> "__Host-Http-"
+    | Some (Some `Http), _, _, _ -> "__Http-"
     | Some (Some `Host), _, _, _ -> "__Host-"
     | Some (Some `Secure), _, _, _ -> "__Secure-"
     | Some None, _, _, _ -> ""

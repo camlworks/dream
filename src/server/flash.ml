@@ -21,10 +21,13 @@ let storage_field =
 let flash_cookie =
   "dream.flash"
 
-(* This is a soft limit. Encryption and base64 encoding increase the
-   original size of the cookie text by ~4/3.*)
+(* Encryption and base64 encoding increase the original size of the cookie
+   text by ~4/3. The ciphertext also has a 29-byte overhead (version, nonce,
+   and authentication tag), and the cookie name is counted toward the 4096-byte
+   limit. With the "dream.flash" cookie name, a payload of about 3034 bytes is
+   the largest that still fits, so use 3000 as a safe soft limit. *)
 let content_byte_size_limit =
-  3072
+  3000
 
 let (|>?) =
   Option.bind
@@ -99,7 +102,13 @@ let flash_messages inner_handler request =
         else
           ()
       in
-      Cookie.set_cookie
-        response request flash_cookie value ~max_age:five_minutes
+      (try
+        Cookie.set_cookie
+          response request flash_cookie value ~max_age:five_minutes
+      with Invalid_argument message ->
+        (* The cookie is too large to be represented. Do not fail the response
+           just because flash messages could not be stored. *)
+        log.error (fun log ->
+          log ~request "Failed to set flash cookie: %s" message))
   in
   Lwt.return response
