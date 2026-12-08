@@ -474,8 +474,10 @@ module Make (Stack : Tcpip.Stack.V4V6) = struct
 
     let has_slash component = String.contains component '/' in
     let has_backslash component = String.contains component '\\' in
+    let has_nul component = String.contains component '\000' in
     let has_slash = List.exists has_slash path in
     let has_backslash = List.exists has_backslash path in
+    let has_nul = List.exists has_nul path in
     let has_dot = List.exists ((=) Filename.current_dir_name) path in
     let has_dotdot = List.exists ((=) Filename.parent_dir_name) path in
     let has_empty = List.exists ((=) "") path in
@@ -483,6 +485,7 @@ module Make (Stack : Tcpip.Stack.V4V6) = struct
 
     if has_slash ||
       has_backslash ||
+      has_nul ||
       has_dot ||
       has_dotdot ||
       has_empty ||
