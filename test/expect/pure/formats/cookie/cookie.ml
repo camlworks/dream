@@ -170,6 +170,9 @@ let%expect_test "Max-Age validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1.6);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:(-1.4));
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:0.4);
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:(-0.));
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "a" "b" ~max_age:0. ~expires:1616431310.);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:nan);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:infinity);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:neg_infinity);
@@ -184,6 +187,8 @@ let%expect_test "Max-Age validation" =
     "a=b; Max-Age=1"
     "a=b; Max-Age=-2"
     "a=b; Max-Age=0"
+    "a=b; Max-Age=0"
+    "a=b; Expires=Mon, 22 Mar 2021 16:41:50 GMT; Max-Age=0"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age nan"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age inf"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age -inf"

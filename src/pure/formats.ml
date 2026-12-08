@@ -316,7 +316,12 @@ let to_set_cookie
       match classify_float seconds with
       | FP_nan | FP_infinite -> invalid ()
       | FP_normal | FP_subnormal | FP_zero ->
-        Printf.sprintf "; Max-Age=%.0f" (floor seconds)
+        let seconds = floor seconds in
+        (* Avoid serializing negative zero as [Max-Age=-0]. *)
+        let seconds =
+          if seconds = 0. && Float.sign_bit seconds then 0. else seconds
+        in
+        Printf.sprintf "; Max-Age=%.0f" seconds
   in
 
   let domain =
