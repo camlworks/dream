@@ -672,7 +672,8 @@ module Make
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
       - [~domain] sets the [Domain=] attribute. It must be a valid ASCII domain
-        name, or [Invalid_argument] is raised. See
+        name, or [Invalid_argument] is raised. A leading dot is accepted and
+        removed for compatibility. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.3}
         RFC 6265bis §4.1.2.3} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Domain_attribute}

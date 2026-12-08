@@ -204,12 +204,13 @@ let%expect_test "Domain validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"a_b.com");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"a b.com");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"\xc3\xa9.com");
+  show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"..example.com");
   [%expect {|
     "a=b; Domain=abc"
     "a=b; Domain=sub.example.com"
     "a=b; Domain=3com.example"
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\""
-    Invalid_argument "Dream.to_set_cookie: invalid cookie domain \".example.com\""
+    "a=b; Domain=example.com"
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"example.com.\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"a..b\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"-a.com\""
@@ -217,6 +218,7 @@ let%expect_test "Domain validation" =
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"a_b.com\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"a b.com\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\\195\\169.com\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie domain \".example.com\""
     |}]
 
 let%expect_test "Path validation" =

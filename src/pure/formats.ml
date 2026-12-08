@@ -192,12 +192,20 @@ let validate_value value =
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie value %S" value)
 
+(* User agents ignore a leading dot in the Domain attribute (RFC 10025
+   §5.6.3), and some applications still send one. Accept it for compatibility
+   and normalize it away, so that the emitted header stays within the
+   server-side grammar. *)
+let normalize_domain domain =
+  if String.length domain > 0 && domain.[0] = '.' then
+    String.sub domain 1 (String.length domain - 1)
+  else
+    domain
+
 (* RFC 10025 §4.1.1: domain-value is a <subdomain> as defined in RFC 1034
    §3.5 and enhanced by RFC 1123 §2.1. RFC 1034 limits a domain name to 255
    octets in wire format, including label-length octets and the root; in the
-   textual form used by the Domain attribute, the limit is 253 octets. A
-   leading dot is accepted by user agents (§5.6.3) but is not part of the
-   server-side grammar, so it is rejected here. *)
+   textual form used by the Domain attribute, the limit is 253 octets. *)
 let validate_domain domain =
   let valid_label label =
     let length = String.length label in
@@ -259,6 +267,8 @@ let last_cookie_date = 253402300799.
 let to_set_cookie
     ?expires ?max_age ?domain ?path ?(secure = false) ?(http_only = false)
     ?same_site name value =
+
+  let domain = Option.map normalize_domain domain in
 
   validate_name name;
   validate_value value;
