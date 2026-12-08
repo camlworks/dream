@@ -279,3 +279,33 @@ let%expect_test _ =
     "/static/name.txt" 200 "name"
     "/static/dir"      404
     "/static/fifo"     404 |}]
+
+let write root name content =
+  let channel = open_out_bin (Filename.concat root name) in
+  output_string channel content;
+  close_out channel
+
+(* Origin: not from an upstream suite; added for Dream. A NUL byte in a path
+   component must be rejected, because the file system would open the truncated
+   path while the MIME lookup would use the full path, letting the suffix choose
+   the Content-Type. Also check Dream.from_filesystem used directly. *)
+let%expect_test _ =
+  with_temp_root (fun root ->
+    write root "name.txt" "name";
+    write root "name.txt.html" "html";
+    serve root "/static/name.txt";
+    serve root "/static/name.txt.html";
+    serve root "/static/name.txt%00.html";
+    serve root "/static/name.txt%00.txt";
+    let response =
+      Dream.test
+        (Dream.from_filesystem root "name.txt\000.html")
+        (Dream.request ~target:"/" "")
+    in
+    Printf.printf "direct %i\n" (Dream.status_to_int (Dream.status response)));
+  [%expect {|
+    "/static/name.txt" 200 "name"
+    "/static/name.txt.html" 200 "html"
+    "/static/name.txt%00.html" 404
+    "/static/name.txt%00.txt" 404
+    direct 404 |}]
