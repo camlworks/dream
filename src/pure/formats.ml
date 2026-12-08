@@ -56,9 +56,9 @@ let from_cookie s =
    as opaque, because then only Dream has to deal with its own cookies. *)
 
 (* HTTP-date in IMF-fixdate form, e.g. [Sun, 06 Nov 1994 08:49:37 GMT]. This is
-   the format of [Expires] in [Set-Cookie:] (RFC 6265 §4.1.1) and of HTTP header
-   dates such as [Last-Modified:] (RFC 9110 §5.6.7). Returns [None] if [seconds]
-   is not representable as a date. *)
+   the format of [Expires] in [Set-Cookie:] (RFC 10025 §4.1.1) and of HTTP
+   header dates such as [Last-Modified:] (RFC 9110 §5.6.7). Returns [None] if
+   [seconds] is not representable as a date. *)
 let to_http_date seconds =
   match Ptime.of_float_s seconds with
   | None -> None
@@ -77,7 +77,7 @@ let to_http_date seconds =
       | _ -> assert false
     in
     (* [Ptime.to_date_time] docs give range 0..60 for [ss], accounting for
-       leap seconds. However, RFC 6265 §5.1.1 states:
+       leap seconds. However, RFC 10025 §5.1.1 states:
 
        5.  Abort these steps and fail to parse the cookie-date if:
 
@@ -85,7 +85,7 @@ let to_http_date seconds =
 
          (Note that leap seconds cannot be represented in this syntax.)
 
-       See https://tools.ietf.org/html/rfc6265#section-5.1.1.
+       See https://www.rfc-editor.org/rfc/rfc10025#section-5.1.1.
 
        Even though [Ptime.to_date_time] time does not return leap seconds, in
        case I misunderstood the gmtime API, of system differences, or future
@@ -93,7 +93,7 @@ let to_http_date seconds =
     let seconds =
       if ss < 60 then ss else 59 [@coverage off]
     in
-    Some (Printf.sprintf "%s, %02i %s %i %02i:%02i:%02i GMT"
+    Some (Printf.sprintf "%s, %02i %s %04i %02i:%02i:%02i GMT"
       weekday d month y hh mm seconds)
 
 (* The three HTTP-date formats (RFC 9110 section 5.6.7): IMF-fixdate
@@ -148,25 +148,180 @@ let from_http_date string =
 
 
 
+let starts_with ~prefix string =
+  let prefix_length = String.length prefix in
+  String.length string >= prefix_length
+  && String.sub string 0 prefix_length = prefix
+
+let for_all predicate string =
+  let length = String.length string in
+  let rec loop index =
+    index = length || (predicate string.[index] && loop (index + 1))
+  in
+  loop 0
+
+(* RFC 9110 §5.6.2 token. *)
+let is_token_character = function
+  | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
+  | '`' | '|' | '~'
+  | '0' .. '9' | 'A' .. 'Z' | 'a' .. 'z' ->
+    true
+  | _ -> false
+
+(* RFC 10025 §4.1.1 cookie-octet. *)
+let is_cookie_octet = function
+  | '\x21' | '\x23' .. '\x2B' | '\x2D' .. '\x3A' | '\x3C' .. '\x5B'
+  | '\x5D' .. '\x7E' ->
+    true
+  | _ -> false
+
+let validate_name name =
+  if name = "" then
+    invalid_arg "Dream.to_set_cookie: empty cookie name";
+  if not (for_all is_token_character name) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie name %S" name)
+
+let validate_value value =
+  let length = String.length value in
+  let is_quoted = length >= 2 && value.[0] = '"' && value.[length - 1] = '"' in
+  let content =
+    if is_quoted then String.sub value 1 (length - 2) else value
+  in
+  if not (for_all is_cookie_octet content) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie value %S" value)
+
+(* User agents ignore a leading dot in the Domain attribute (RFC 10025
+   §5.6.3), and some applications still send one. Accept it for compatibility
+   and normalize it away, so that the emitted header stays within the
+   server-side grammar. *)
+let normalize_domain domain =
+  if String.length domain > 0 && domain.[0] = '.' then
+    String.sub domain 1 (String.length domain - 1)
+  else
+    domain
+
+(* RFC 10025 §4.1.1: domain-value is a <subdomain> as defined in RFC 1034
+   §3.5 and enhanced by RFC 1123 §2.1. RFC 1034 limits a domain name to 255
+   octets in wire format, including label-length octets and the root; in the
+   textual form used by the Domain attribute, the limit is 253 octets. *)
+let validate_domain domain =
+  let valid_label label =
+    let length = String.length label in
+    length > 0 && length <= 63
+    && label.[0] <> '-' && label.[length - 1] <> '-'
+    && for_all (function
+      | '0' .. '9' | 'A' .. 'Z' | 'a' .. 'z' | '-' -> true
+      | _ -> false) label
+  in
+  let length = String.length domain in
+  if length = 0 || length > 253
+    || domain.[0] = '.' || domain.[length - 1] = '.'
+    || not (List.for_all valid_label (String.split_on_char '.' domain))
+  then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie domain %S" domain)
+
+(* RFC 10025 §4.1.1 av-octet. *)
+let is_av_octet = function
+  | '\x20' .. '\x3A' | '\x3C' .. '\x7E' -> true
+  | _ -> false
+
+let validate_path path =
+  if String.length path > 1024 || not (for_all is_av_octet path) then
+    invalid_arg (Printf.sprintf
+      "Dream.to_set_cookie: invalid cookie path %S" path)
+
+let validate_prefix name ~secure ~http_only ~domain ~path =
+  (* User agents match cookie name prefixes case-insensitively (RFC 10025
+     §5.4), so validate them the same way here. *)
+  let name = String.lowercase_ascii name in
+  if starts_with ~prefix:"__host-http-" name
+    && not (secure && http_only && domain = None && path = Some "/")
+  then
+    invalid_arg
+      ("Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, "
+       ^ "Path=/, and no Domain");
+  if starts_with ~prefix:"__http-" name && not (secure && http_only) then
+    invalid_arg
+      ("Dream.to_set_cookie: __Http- cookie requires the Secure and HttpOnly "
+       ^ "attributes");
+  if starts_with ~prefix:"__host-" name
+    && not (secure && domain = None && path = Some "/")
+  then
+    invalid_arg
+      ("Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, "
+       ^ "and no Domain");
+  if starts_with ~prefix:"__secure-" name && not secure then
+    invalid_arg
+      "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
+
+(* 1601-01-01T00:00:00Z and 9999-12-31T23:59:59Z. *)
+let first_cookie_date = -11644473600.
+let last_cookie_date = 253402300799.
+
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): a browser
    sends one back as its bare value, which can then be read as another cookie
    (§5.8.3 step 6). *)
 let to_set_cookie
-    ?expires ?max_age ?domain ?path ?secure ?http_only ?same_site name value =
+    ?expires ?max_age ?domain ?path ?(secure = false) ?(http_only = false)
+    ?same_site name value =
 
-  if name = "" then
-    invalid_arg "Dream.to_set_cookie: empty cookie name";
+  let domain = Option.map normalize_domain domain in
+
+  validate_name name;
+  validate_value value;
+  Option.iter validate_domain domain;
+  Option.iter validate_path path;
+
+  validate_prefix name ~secure ~http_only ~domain ~path;
+
+  if String.length name + String.length value > 4096 then
+    invalid_arg
+      "Dream.to_set_cookie: cookie name and value exceed 4096 bytes";
+
+  if same_site = Some `None && not secure then
+    invalid_arg
+      "Dream.to_set_cookie: SameSite=None requires the Secure attribute";
 
   let expires =
-    match Option.bind expires to_http_date with
+    match expires with
     | None -> ""
-    | Some date -> "; Expires=" ^ date
+    | Some seconds ->
+      let invalid () =
+        invalid_arg "Dream.to_set_cookie: invalid expiration date"
+      in
+      match classify_float seconds with
+      | FP_nan | FP_infinite -> invalid ()
+      | FP_normal | FP_subnormal | FP_zero ->
+        let seconds =
+          if seconds < first_cookie_date then first_cookie_date
+          else if seconds > last_cookie_date then last_cookie_date
+          else seconds
+        in
+        match to_http_date seconds with
+        | None -> invalid ()
+        | Some date -> "; Expires=" ^ date
   in
 
   let max_age =
     match max_age with
     | None -> ""
-    | Some seconds -> Printf.sprintf "; Max-Age=%.0f" (floor seconds)
+    | Some seconds ->
+      let invalid () =
+        invalid_arg (Printf.sprintf
+          "Dream.to_set_cookie: invalid Max-Age %g" seconds)
+      in
+      match classify_float seconds with
+      | FP_nan | FP_infinite -> invalid ()
+      | FP_normal | FP_subnormal | FP_zero ->
+        let seconds = floor seconds in
+        (* Avoid serializing negative zero as [Max-Age=-0]. *)
+        let seconds =
+          if seconds = 0. && Float.sign_bit seconds then 0. else seconds
+        in
+        Printf.sprintf "; Max-Age=%.0f" seconds
   in
 
   let domain =
@@ -181,17 +336,9 @@ let to_set_cookie
     | Some path -> Printf.sprintf "; Path=%s" path
   in
 
-  let secure =
-    match secure with
-    | Some true -> "; Secure"
-    | _ -> ""
-  in
+  let secure_av = if secure then "; Secure" else "" in
 
-  let http_only =
-    match http_only with
-    | Some true -> "; HttpOnly"
-    | _ -> ""
-  in
+  let http_only_av = if http_only then "; HttpOnly" else "" in
 
   let same_site =
     match same_site with
@@ -202,7 +349,7 @@ let to_set_cookie
   in
 
   Printf.sprintf "%s=%s%s%s%s%s%s%s%s"
-    name value expires max_age domain path secure http_only same_site
+    name value expires max_age domain path secure_av http_only_av same_site
 
 
 

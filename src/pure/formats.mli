@@ -37,3 +37,4 @@ val to_set_cookie :
   ?http_only:bool ->
   ?same_site:[ `Strict | `Lax | `None ] ->
     string -> string -> string
+(** Raises [Invalid_argument] if any cookie field or attribute is invalid. *)

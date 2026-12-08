@@ -546,7 +546,7 @@ val set_header : 'a message -> string -> string -> unit
 
     {v
 __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
-  Path=/; Secure; HttpOnly; SameSite=Strict
+  Path=/; Secure; HttpOnly; SameSite=Lax
     v}
 
     {!Dream.set_cookie} has a large number of optional arguments for tweaking
@@ -554,7 +554,7 @@ __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
     {!Dream.cookie} to automatically undo the result. *)
 
 val set_cookie :
-  ?prefix:[< `Host | `Secure ] option ->
+  ?prefix:[< `Host | `Secure | `Host_http | `Http ] option ->
   ?encrypt:bool ->
   ?expires:float ->
   ?max_age:float ->
@@ -582,40 +582,59 @@ val set_cookie :
     [~expires] and [~max_age] are independently useful. In particular, to delete
     a cookie, use [~expires:0.]
 
-    - [~prefix] sets [__Host-], [__Secure-], or no prefix, from most secure to
-      least. A conforming client will refuse to accept the cookie if [~domain],
-      [~path], and [~secure] don't match the constraints implied by the prefix.
-      By default, {!Dream.set_cookie} chooses the most restrictive prefix based
-      on the other settings and the {!type-request}. See
-      {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.3}
-      RFC 6265bis §4.1.3} and
+    Raises [Invalid_argument] if the name, value, or any attribute is invalid,
+    or if the name and value together exceed 4096 bytes after encryption. See
+    {!Dream.to_set_cookie}.
+
+    - [~prefix] sets [__Host-Http-], [__Http-], [__Host-], [__Secure-], or no
+      prefix, from most secure to least. A conforming client will refuse to
+      accept the cookie if [~domain], [~path], [~secure], and [~http_only] don't
+      match the constraints implied by the prefix. By default,
+      {!Dream.set_cookie} chooses [__Host-] or [__Secure-] based on the
+      other settings. See
+      {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.3}
+      RFC 10025 §4.1.3},
+      {{:https://datatracker.ietf.org/doc/draft-ietf-httpbis-layered-cookies/}
+      the layered cookies draft} ([__Http-] and [__Host-Http-]), and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
       MDN}. Without a prefix, the name must not be empty, or
       [Invalid_argument] is raised. This happens by default over plain HTTP.
-      See {!Dream.to_set_cookie}.
-    - [~encrypt:false] disables cookie encryption. In that case, you must make
-      sure that the cookie value does not contain [=], [;], or newlines. The
-      easiest way to do so is to pass the value through an encoder like
-      {!Dream.to_base64url}. See {!Dream.set_secret}.
+      Explicitly requesting a prefix whose constraints are not met also raises
+      [Invalid_argument]. See {!Dream.to_set_cookie}.
+    - [~encrypt:false] disables cookie encryption. The value must then be a
+      valid cookie value: US-ASCII without semicolons, commas, whitespace,
+      backslashes, or control characters. Double quotes are allowed only as an
+      enclosing pair around the whole value. The easiest way to ensure this is
+      to pass the value through an encoder like {!Dream.to_base64url}. See
+      {!Dream.set_secret}.
     - [~expires] sets the [Expires=] attribute. The value is compatible with
       {{:https://v2.ocaml.org/api/Unix.html#VALgettimeofday}
-      [Unix.gettimeofday]}. See
+      [Unix.gettimeofday]}. Dates outside the representable range
+      1601-01-01 to 9999-12-31 are clamped to it. Positive or negative
+      infinity and [NaN] raise [Invalid_argument]. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.1}
       RFC 6265bis §4.1.2.1} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
       MDN}.
-    - [~max_age] sets the [Max-Age=] attribute. See
+    - [~max_age] sets the [Max-Age=] attribute. Unlike [~expires], it is an
+      offset in seconds, not an absolute date. Fractional seconds are rounded
+      down. Zero and negative values expire the cookie immediately. Positive
+      or negative infinity and [NaN] raise [Invalid_argument]. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.2}
       RFC 6265bis §4.1.2.2} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
       MDN}.
-    - [~domain] sets the [Domain=] attribute. See
+    - [~domain] sets the [Domain=] attribute. It must be a valid ASCII domain
+      name, or [Invalid_argument] is raised. A leading dot is accepted and
+      removed for compatibility. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.3}
       RFC 6265bis §4.1.2.3} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Domain_attribute}
       MDN}.
     - [~path] sets the [Path=] attribute. By default, [Path=] set to the site
-      prefix in the {!type-request}, which is usually [/]. See
+      prefix in the {!type-request}, which is usually [/]. The path must not
+      contain semicolons, control characters, or non-ASCII bytes, and must be
+      at most 1024 bytes. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.4}
       RFC 6265bis §4.1.2.4} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Path_attribute}
@@ -632,8 +651,9 @@ val set_cookie :
       RFC 6265bis §4.1.2.6} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies}
       MDN}.
-    - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Strict]
-      by default. See
+    - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Lax]
+      by default. [SameSite=None] requires [~secure:true], or
+      [Invalid_argument] is raised. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.7}
       RFC 6265bis §4.1.2.7} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#SameSite_attribute}
@@ -643,7 +663,7 @@ val set_cookie :
     any inference. *)
 
  val drop_cookie :
-   ?prefix:[< `Host | `Secure ] option ->
+   ?prefix:[< `Host | `Secure | `Host_http | `Http ] option ->
    ?domain:string ->
    ?path:string option ->
    ?secure:bool ->
@@ -657,7 +677,7 @@ val set_cookie :
     to {!Dream.set_cookie} to make sure that the same cookie is deleted. *)
 
 val cookie :
-  ?prefix:[< `Host | `Secure ] option ->
+  ?prefix:[< `Host | `Secure | `Host_http | `Http ] option ->
   ?decrypt:bool ->
   ?domain:string ->
   ?path:string option ->
@@ -2462,13 +2482,17 @@ val to_set_cookie :
     {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
     RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
-    Does not apply any encoding to names and values. Be sure to encode so that
-    names and values cannot contain `=`, `;`, or newline characters.
+    Does not apply any encoding to names and values.
 
-    Raises [Invalid_argument] if [name] is empty, because servers must not
-    produce nameless cookies. See
-    {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
-    RFC 10025 §4.1.1}. *)
+    Names must be non-empty and may contain only visible ASCII characters,
+    excluding the delimiters `"(),/:;<=>?@[\]{}`.
+
+    Values may be empty or enclosed in double quotes. Apart from those quotes,
+    they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
+    and `\`. In particular, `=` is allowed.
+
+    Raises [Invalid_argument] if the name, value, or any attribute is invalid.
+    See {!set_cookie}. *)
 
 val split_target : string -> string * string
 (** Splits a request target into a path and a query string. *)
