@@ -154,7 +154,11 @@ let starts_with ~prefix string =
   && String.sub string 0 prefix_length = prefix
 
 let for_all predicate string =
-  Seq.for_all predicate (String.to_seq string)
+  let length = String.length string in
+  let rec loop index =
+    index = length || (predicate string.[index] && loop (index + 1))
+  in
+  loop 0
 
 (* RFC 9110 §5.6.2 token. *)
 let is_token_character = function
