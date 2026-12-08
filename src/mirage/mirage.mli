@@ -591,7 +591,7 @@ module Make
 
       {v
   __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
-    Path=/; Secure; HttpOnly; SameSite=Strict
+    Path=/; Secure; HttpOnly; SameSite=Lax
       v}
 
       {!Dream.set_cookie} has a large number of optional arguments for tweaking
@@ -650,7 +650,8 @@ module Make
         [Invalid_argument]. See {!Dream.to_set_cookie}.
       - [~encrypt:false] disables cookie encryption. The value must then be a
         valid cookie value: US-ASCII without semicolons, commas, whitespace,
-        quotes, backslashes, or control characters. The easiest way to ensure
+        backslashes, or control characters. Double quotes are allowed only as
+        an enclosing pair around the whole value. The easiest way to ensure
         this is to pass the value through an encoder like
         {!Dream.to_base64url}. See {!Dream.run} argument [~secret].
       - [~expires] sets the [Expires=] attribute. The value is compatible with

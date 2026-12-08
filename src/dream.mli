@@ -546,7 +546,7 @@ val set_header : 'a message -> string -> string -> unit
 
     {v
 __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
-  Path=/; Secure; HttpOnly; SameSite=Strict
+  Path=/; Secure; HttpOnly; SameSite=Lax
     v}
 
     {!Dream.set_cookie} has a large number of optional arguments for tweaking
@@ -601,9 +601,10 @@ val set_cookie :
       [Invalid_argument]. See {!Dream.to_set_cookie}.
     - [~encrypt:false] disables cookie encryption. The value must then be a
       valid cookie value: US-ASCII without semicolons, commas, whitespace,
-      quotes, backslashes, or control characters. The easiest way to ensure
-      this is to pass the value through an encoder like
-      {!Dream.to_base64url}. See {!Dream.set_secret}.
+      backslashes, or control characters. Double quotes are allowed only as an
+      enclosing pair around the whole value. The easiest way to ensure this is
+      to pass the value through an encoder like {!Dream.to_base64url}. See
+      {!Dream.set_secret}.
     - [~expires] sets the [Expires=] attribute. The value is compatible with
       {{:https://v2.ocaml.org/api/Unix.html#VALgettimeofday}
       [Unix.gettimeofday]}. Dates outside the representable range

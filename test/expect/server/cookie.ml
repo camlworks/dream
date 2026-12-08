@@ -197,3 +197,15 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes"
     |}]
 
+(* Dream.drop_cookie accepts the new prefix variants. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.drop_cookie ~secure:true ~prefix:(Some `Http) response request "c");
+  set_cookie_or_exn (fun response request ->
+    Dream.drop_cookie ~secure:true ~prefix:(Some `Host_http) response request
+      "c");
+  [%expect {|
+    __Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
+    __Host-Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
+    |}]
