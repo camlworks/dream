@@ -641,8 +641,10 @@ module Make
         don't match the constraints implied by the prefix. By default,
         {!Dream.set_cookie} chooses [__Host-] or [__Secure-] based on the
         other settings. See
-        {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.3}
-        RFC 6265bis §4.1.3} and
+        {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.3}
+        RFC 10025 §4.1.3},
+        {{:https://datatracker.ietf.org/doc/draft-ietf-httpbis-layered-cookies/}
+        the layered cookies draft} ([__Http-] and [__Host-Http-]), and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
         MDN}. Without a prefix, the name must not be empty, or
         [Invalid_argument] is raised. This happens by default over plain HTTP.
