@@ -292,6 +292,16 @@ let%expect_test "cookie prefix validation" =
   show_or_exn (fun () ->
     Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
       ~path:"/" ~domain:"example.com");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__HOST-a" "b" ~secure:true ~path:"/");
+  show_or_exn (fun () -> Dream.to_set_cookie "__HOST-a" "b");
+  show_or_exn (fun () -> Dream.to_set_cookie "__secure-a" "b");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
+      ~path:"/");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
+      ~path:"/x");
   [%expect {|
     "__Secure-a=b; Secure"
     Invalid_argument "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
@@ -306,6 +316,11 @@ let%expect_test "cookie prefix validation" =
     Invalid_argument "Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, Path=/, and no Domain"
     Invalid_argument "Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, Path=/, and no Domain"
     Invalid_argument "Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, Path=/, and no Domain"
+    Invalid_argument "Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, Path=/, and no Domain"
+    "__HOST-a=b; Path=/; Secure"
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
+    Invalid_argument "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
+    "__HOST-HTTP-a=b; Path=/; Secure; HttpOnly"
     Invalid_argument "Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, Path=/, and no Domain"
     |}]
 

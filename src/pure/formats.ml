@@ -226,23 +226,26 @@ let validate_path path =
       "Dream.to_set_cookie: invalid cookie path %S" path)
 
 let validate_prefix name ~secure ~http_only ~domain ~path =
-  if starts_with ~prefix:"__Host-Http-" name
+  (* User agents match cookie name prefixes case-insensitively (RFC 10025
+     §5.4), so validate them the same way here. *)
+  let name = String.lowercase_ascii name in
+  if starts_with ~prefix:"__host-http-" name
     && not (secure && http_only && domain = None && path = Some "/")
   then
     invalid_arg
       ("Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, "
        ^ "Path=/, and no Domain");
-  if starts_with ~prefix:"__Http-" name && not (secure && http_only) then
+  if starts_with ~prefix:"__http-" name && not (secure && http_only) then
     invalid_arg
       ("Dream.to_set_cookie: __Http- cookie requires the Secure and HttpOnly "
        ^ "attributes");
-  if starts_with ~prefix:"__Host-" name
+  if starts_with ~prefix:"__host-" name
     && not (secure && domain = None && path = Some "/")
   then
     invalid_arg
       ("Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, "
        ^ "and no Domain");
-  if starts_with ~prefix:"__Secure-" name && not secure then
+  if starts_with ~prefix:"__secure-" name && not secure then
     invalid_arg
       "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
 
