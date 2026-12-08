@@ -193,9 +193,11 @@ let validate_value value =
       "Dream.to_set_cookie: invalid cookie value %S" value)
 
 (* RFC 10025 §4.1.1: domain-value is a <subdomain> as defined in RFC 1034
-   §3.5 and enhanced by RFC 1123 §2.1. A leading dot is accepted by user
-   agents (§5.6.3) but is not part of the server-side grammar, so it is
-   rejected here. *)
+   §3.5 and enhanced by RFC 1123 §2.1. RFC 1034 limits a domain name to 255
+   octets in wire format, including label-length octets and the root; in the
+   textual form used by the Domain attribute, the limit is 253 octets. A
+   leading dot is accepted by user agents (§5.6.3) but is not part of the
+   server-side grammar, so it is rejected here. *)
 let validate_domain domain =
   let valid_label label =
     let length = String.length label in
@@ -206,7 +208,7 @@ let validate_domain domain =
       | _ -> false) label
   in
   let length = String.length domain in
-  if length = 0 || length > 255
+  if length = 0 || length > 253
     || domain.[0] = '.' || domain.[length - 1] = '.'
     || not (List.for_all valid_label (String.split_on_char '.' domain))
   then
