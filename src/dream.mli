@@ -1622,9 +1622,9 @@ val static :
 
     [Dream.static local_directory] validates the path substituted for [**] by
     checking that it is (1) relative, (2) does not contain parent directory
-    references ([..]), and (3) does not contain separators ([/]) within
-    components. If these checks fail, {!Dream.static} responds with [404 Not
-    Found].
+    references ([..]), and (3) does not contain separators ([/]) or NUL bytes
+    within components. If these checks fail, {!Dream.static} responds with
+    [404 Not Found].
 
     If the checks succeed, {!Dream.static} calls [~loader local_directory path
     request], where
@@ -1655,7 +1655,10 @@ val from_filesystem : string -> string -> handler
 (** [Dream.from_filesystem local_directory path request] responds with a file
     from the file system found at [local_directory ^ "/" ^ path].
     If such a file does not exist, or is not a regular file (a directory, a
-    FIFO or a device, for example), it responds with [404 Not Found].
+    FIFO or a device, for example), it responds with [404 Not Found]. A [path]
+    containing a NUL byte also gets [404 Not Found], because the file system
+    would otherwise open a truncated path while the MIME type would be derived
+    from the full path.
 
     To serve single files like [sitemap.xml] from the file system, use routes
     like

@@ -65,3 +65,10 @@ A HEAD request to a static route returns the same headers without a body.
      dream.logger  INFO REQ 8 200 in <omitted> μs
      dream.logger  INFO REQ 9 HEAD /static/hello <client>:<omitted> fd <omitted>
      dream.logger  INFO REQ 9 200 in <omitted> μs
+
+A NUL byte percent-encoded in a static path must not let the suffix choose the
+Content-Type while the file system opens the truncated name.
+  $ echo "plain" > readme.txt
+  $ echo "<html>not served</html>" > readme.txt.html
+  $ curl_cmd /static/readme.txt%00.html -o /dev/null -w 'HTTP %{http_code}\n'
+  HTTP 404
