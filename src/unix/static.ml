@@ -18,6 +18,11 @@ module Stream = Dream_pure.Stream
 (* TODO NOTE Using Lwt_io because it has a nice "read the whole thing"
    function. *)
 
+(* A NUL byte terminates a path string in the C library, so the file system
+   would open a prefix of the path while the MIME lookup would use the full
+   path. Reject it instead of letting the two disagree. *)
+let has_nul string = String.contains string '\000'
+
 let mime_lookup filename =
   let content_type =
     match Magic_mime.lookup filename with
@@ -33,6 +38,7 @@ let from_filesystem local_root path _ =
   let file = Filename.concat local_root path in
   Lwt.catch
     (fun () ->
+      if has_nul path then raise Not_found;
       let%lwt stats = Lwt_unix.stat file in
       if stats.Unix.st_kind <> Unix.S_REG then raise Not_found;
       Lwt_io.(with_file ~mode:Input file) (fun channel ->
@@ -55,6 +61,7 @@ let validate_path request =
 
   let has_slash component = String.contains component '/' in
   let has_backslash component = String.contains component '\\' in
+  let has_nul = List.exists has_nul path in
   let has_slash = List.exists has_slash path in
   let has_backslash = List.exists has_backslash path in
   let has_dot = List.exists ((=) Filename.current_dir_name) path in
@@ -64,6 +71,7 @@ let validate_path request =
 
   if has_slash ||
      has_backslash ||
+     has_nul ||
      has_dot ||
      has_dotdot ||
      has_empty ||
