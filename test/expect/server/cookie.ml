@@ -142,6 +142,8 @@ let%expect_test _ =
   set_cookie_or_exn (fun response request ->
     Dream.set_cookie ~encrypt:false ~max_age:0. response request "c" "v");
   set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~max_age:nan response request "c" "v");
+  set_cookie_or_exn (fun response request ->
     Dream.set_cookie ~encrypt:false ~same_site:(Some `None) response request
       "c" "v");
   set_cookie_or_exn (fun response request ->
@@ -150,7 +152,8 @@ let%expect_test _ =
   [%expect {|
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a;b\""
-    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0"
+    c=v; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age nan"
     Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
     __Host-c=v; Path=/; Secure; HttpOnly; SameSite=None
     |}]

@@ -298,10 +298,7 @@ let to_set_cookie
       match classify_float seconds with
       | FP_nan | FP_infinite -> invalid ()
       | FP_normal | FP_subnormal | FP_zero ->
-        let seconds = floor seconds in
-        if seconds <= 0. then
-          invalid ();
-        Printf.sprintf "; Max-Age=%.0f" seconds
+        Printf.sprintf "; Max-Age=%.0f" (floor seconds)
   in
 
   let domain =

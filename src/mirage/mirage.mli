@@ -661,9 +661,10 @@ module Make
         RFC 6265bis §4.1.2.1} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~max_age] sets the [Max-Age=] attribute. It must be positive;
-        fractional seconds are rounded down. Values below one second or
-        non-finite values raise [Invalid_argument]. See
+      - [~max_age] sets the [Max-Age=] attribute. Unlike [~expires], it is an
+        offset in seconds, not an absolute date. Fractional seconds are rounded
+        down. Zero and negative values expire the cookie immediately. Positive
+        or negative infinity and [NaN] raise [Invalid_argument]. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.2}
         RFC 6265bis §4.1.2.2} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}

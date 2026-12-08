@@ -178,12 +178,12 @@ let%expect_test "Max-Age validation" =
   [%expect {|
     "a=b; Max-Age=1"
     "a=b; Max-Age=42"
-    Invalid_argument "Dream.to_set_cookie: invalid Max-Age -1"
-    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0"
+    "a=b; Max-Age=-1"
+    "a=b; Max-Age=0"
     "a=b; Max-Age=1"
     "a=b; Max-Age=1"
-    Invalid_argument "Dream.to_set_cookie: invalid Max-Age -1.4"
-    Invalid_argument "Dream.to_set_cookie: invalid Max-Age 0.4"
+    "a=b; Max-Age=-2"
+    "a=b; Max-Age=0"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age nan"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age inf"
     Invalid_argument "Dream.to_set_cookie: invalid Max-Age -inf"
@@ -323,11 +323,10 @@ let%expect_test "cookie field size limits" =
     Dream.to_set_cookie "a" "b" ~domain:(label 64 ^ ".com"));
   show_invalid (fun () ->
     Dream.to_set_cookie "a" "b"
-      ~domain:(String.concat "." [label 63; label 63; label 63; label 63]));
+      ~domain:(String.concat "." [label 63; label 63; label 63; label 61]));
   show_invalid (fun () ->
     Dream.to_set_cookie "a" "b"
-      ~domain:(String.concat "."
-        [label 63; label 63; label 63; label 62; label 1]));
+      ~domain:(String.concat "." [label 63; label 63; label 63; label 62]));
   [%expect {|
     accepted
     Invalid_argument
