@@ -276,15 +276,20 @@ let to_set_cookie
     match expires with
     | None -> ""
     | Some seconds ->
-      let seconds =
-        if seconds < first_cookie_date then first_cookie_date
-        else if seconds > last_cookie_date then last_cookie_date
-        else seconds
-      in
-      match to_http_date seconds with
-      | None ->
+      let invalid () =
         invalid_arg "Dream.to_set_cookie: invalid expiration date"
-      | Some date -> "; Expires=" ^ date
+      in
+      match classify_float seconds with
+      | FP_nan | FP_infinite -> invalid ()
+      | FP_normal | FP_subnormal | FP_zero ->
+        let seconds =
+          if seconds < first_cookie_date then first_cookie_date
+          else if seconds > last_cookie_date then last_cookie_date
+          else seconds
+        in
+        match to_http_date seconds with
+        | None -> invalid ()
+        | Some date -> "; Expires=" ^ date
   in
 
   let max_age =

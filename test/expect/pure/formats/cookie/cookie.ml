@@ -157,8 +157,8 @@ let%expect_test "expiration bounds" =
     "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
     "a=b; Expires=Fri, 31 Dec 9999 23:59:59 GMT"
     "a=b; Expires=Fri, 01 Jan 9999 00:00:00 GMT"
-    "a=b; Expires=Fri, 31 Dec 9999 23:59:59 GMT"
-    "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
+    Invalid_argument "Dream.to_set_cookie: invalid expiration date"
+    Invalid_argument "Dream.to_set_cookie: invalid expiration date"
     |}]
 
 let%expect_test "Max-Age validation" =

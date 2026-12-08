@@ -186,3 +186,14 @@ let%expect_test "Http cookie prefixes are read symmetrically" =
     v
     v
     |}]
+
+(* Dream.set_cookie applies the 4096-byte limit after encryption: 4000 bytes
+   of plaintext is below the limit, but the encrypted value is above it. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie response request "c" (String.make 4000 'a'));
+  [%expect {|
+    Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes"
+    |}]
+

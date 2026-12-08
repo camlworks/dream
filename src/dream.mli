@@ -582,8 +582,9 @@ val set_cookie :
     [~expires] and [~max_age] are independently useful. In particular, to delete
     a cookie, use [~expires:0.]
 
-    Raises [Invalid_argument] if the name, value, or any attribute is invalid.
-    See {!Dream.to_set_cookie}.
+    Raises [Invalid_argument] if the name, value, or any attribute is invalid,
+    or if the name and value together exceed 4096 bytes after encryption. See
+    {!Dream.to_set_cookie}.
 
     - [~prefix] sets [__Host-Http-], [__Http-], [__Host-], [__Secure-], or no
       prefix, from most secure to least. A conforming client will refuse to
@@ -606,8 +607,8 @@ val set_cookie :
     - [~expires] sets the [Expires=] attribute. The value is compatible with
       {{:https://v2.ocaml.org/api/Unix.html#VALgettimeofday}
       [Unix.gettimeofday]}. Dates outside the representable range
-      1601-01-01 to 9999-12-31 are clamped to it. A [NaN] date raises
-      [Invalid_argument]. See
+      1601-01-01 to 9999-12-31 are clamped to it. Positive or negative
+      infinity and [NaN] raise [Invalid_argument]. See
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.1}
       RFC 6265bis §4.1.2.1} and
       {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
@@ -2486,13 +2487,8 @@ val to_set_cookie :
     they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
     and `\`. In particular, `=` is allowed.
 
-    Raises [Invalid_argument] if any field or attribute is invalid. This
-    includes an empty name, a name or value containing invalid characters,
-    malformed domains or paths, values outside the representable ranges for
-    [Expires] or [Max-Age], cookie name prefix constraints, [SameSite=None]
-    without [Secure], and names plus values longer than 4096 bytes. See
-    {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
-    RFC 10025 §4.1.1}. *)
+    Raises [Invalid_argument] if the name, value, or any attribute is invalid.
+    See {!set_cookie}. *)
 
 val split_target : string -> string * string
 (** Splits a request target into a path and a query string. *)
