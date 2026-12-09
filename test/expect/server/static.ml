@@ -258,17 +258,15 @@ let%expect_test _ =
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", "W/\"truc"];
   [%expect {|
-    200  If-None-Match: "\"a,b\""
-    200  If-None-Match: "\"x\", \"a,b\""
+    304  If-None-Match: "\"a,b\""
+    304  If-None-Match: "\"x\", \"a,b\""
     200  If-None-Match: "\"a"
     200  If-None-Match: "w/\"foo\""
     200  If-None-Match: "foo"
-    304  If-None-Match: "foo"
+    200  If-None-Match: "foo"
     200  If-None-Match: "W/"
     200  If-None-Match: "W/\"truc" |}]
-  (* Expected: 304 for the first two and 200 for all the others, as in Go. The
-     list is split on every ',', so "\"a,b\"" never matches, and an unquoted
-     "foo" matches. *)
+  (* Go gives the same results. *)
 
 
 (* Dream.from_filesystem, in a temporary directory. *)
