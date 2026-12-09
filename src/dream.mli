@@ -427,7 +427,8 @@ val response :
     string -> response
 (** Creates a new {!type-response} with the given string as body. [~code] and
     [~status] are two ways to specify the {!type-status} code, which is [200 OK]
-    by default. The headers are empty by default.
+    by default. The headers are empty by default. Raises [Invalid_argument] if a
+    header name or value in [~headers] is invalid; see {!Dream.add_header}.
 
     Note that browsers may interpret lack of a [Content-Type:] header as if its
     value were [application/octet-stream] or [text/html; charset=us-ascii],
@@ -517,14 +518,21 @@ val has_header : 'a message -> string -> bool
 
 val add_header : 'a message -> string -> string -> unit
 (** Appends a header with the given name and value. Does not remove any existing
-    headers with the same name. *)
+    headers with the same name.
+
+    Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
+    [value] contains [CR], [LF], [NUL], or another control character besides
+    horizontal tab, or begins or ends with whitespace. *)
 (* TODO Does this fit on one line in the docs now? *)
 
 val drop_header : 'a message -> string -> unit
 (** Removes all headers with the given name. *)
 
 val set_header : 'a message -> string -> string -> unit
-(** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}. *)
+(** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}.
+
+    Raises [Invalid_argument] under the same conditions as {!Dream.add_header};
+    the existing header is left unchanged in that case. *)
 
 
 
@@ -1650,8 +1658,10 @@ val static :
     [304 Not Modified] and no body. [If-None-Match:] is compared weakly and
     takes precedence over [If-Modified-Since:], per
     {{:https://www.rfc-editor.org/rfc/rfc9110#section-13.1} RFC 9110 §13.1}. A
-    date that does not parse is ignored. A custom loader can opt into the same
-    handling simply by setting those headers.
+    date that does not parse is ignored. Entity-tags are quoted strings, which
+    may contain commas; an [If-None-Match:] that is not a list of them matches
+    nothing. A custom loader can opt into the same handling simply by setting
+    those headers.
 
     {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get [404
     Not Found]. The loader runs for both. For [`HEAD], its response body is
@@ -2647,7 +2657,8 @@ val request :
     string -> request
 (** [Dream.request body] creates a fresh request with the given body for
     testing. The optional arguments set the corresponding {{!requests} request
-    fields}. *)
+    fields}. Raises [Invalid_argument] if a header name or value in [~headers]
+    is invalid; see {!Dream.add_header}. *)
 
 val test : ?prefix:string -> handler -> (request -> response)
 (** [Dream.test handler] runs a handler the same way the HTTP server
