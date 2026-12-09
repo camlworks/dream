@@ -426,6 +426,10 @@ let split_origin_form string =
   in
   path, query
 
+let is_digit = function
+  | '0' .. '9' -> true
+  | _ -> false
+
 (* "host:port": no '/', and digits after the last ':'. The host may be an IPv6
    literal in brackets, which contains ':' itself. *)
 let is_authority_form string =
@@ -434,10 +438,7 @@ let is_authority_form string =
   | None -> false
   | Some i ->
     let port = String.sub string (i + 1) (String.length string - i - 1) in
-    let is_digit c = c >= '0' && c <= '9' in
-    (* Not String.for_all, which needs OCaml 4.13; dream-pure supports 4.08. *)
-    port <> "" && Seq.fold_left (fun ok c -> ok && is_digit c) true
-      (String.to_seq port)
+    port <> "" && for_all is_digit port
 
 let split_target string =
   (* Origin-form targets (the common case) begin with '/', and they are the only
