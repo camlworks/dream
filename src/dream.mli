@@ -2649,7 +2649,8 @@ val request :
     string -> request
 (** [Dream.request body] creates a fresh request with the given body for
     testing. The optional arguments set the corresponding {{!requests} request
-    fields}. *)
+    fields}. Raises [Invalid_argument] if a header name or value in [~headers]
+    is invalid; see {!Dream.add_header}. *)
 
 val test : ?prefix:string -> handler -> (request -> response)
 (** [Dream.test handler] runs a handler the same way the HTTP server
