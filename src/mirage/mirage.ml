@@ -1,6 +1,7 @@
 module Body_size_limit = Dream__server.Body_size_limit
 module Catch = Dream__server.Catch
 module Error_template = Dream__server.Error_template
+module Formats = Dream_pure.Formats
 module Method = Dream_pure.Method
 module Helpers = Dream__server.Helpers
 module Log = Dream__server.Log
@@ -29,6 +30,20 @@ let wrap_handler_httpaf _user's_error_handler user's_dream_handler =
     let _version = (httpaf_request.version.major, httpaf_request.version.minor) in
     let headers = H1.Headers.to_list httpaf_request.headers in
     let request_body = H1.Reqd.request_body reqd in
+
+    if not (Formats.headers_are_valid headers) then begin
+      H1.Body.Reader.close request_body;
+      let response =
+        H1.Response.create
+          ~headers:(H1.Headers.of_list [
+            "Connection", "close";
+            "Content-Length", "0";
+          ])
+          `Bad_request
+      in
+      H1.Reqd.respond_with_string reqd response ""
+    end
+    else begin
 
     let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
       H1.Body.Reader.schedule_read
@@ -111,6 +126,7 @@ let wrap_handler_httpaf _user's_error_handler user's_dream_handler =
            requiring report_exn. Is it relevant to this? *)
         H1.Reqd.report_exn reqd exn;
         Lwt.return_unit
+    end
     end
   in
 

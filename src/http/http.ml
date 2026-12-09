@@ -7,6 +7,7 @@
 
 module Body_size_limit = Dream__server.Body_size_limit
 module Catch = Dream__server.Catch
+module Formats = Dream_pure.Formats
 module Helpers = Dream__server.Helpers
 module Log = Dream__server.Log
 module Message = Dream_pure.Message
@@ -89,6 +90,21 @@ let wrap_handler
 
     let request_body =
       Httpun.Reqd.request_body conn in
+
+    if not (Formats.headers_are_valid headers) then begin
+      Httpun.Body.Reader.close request_body;
+      let response =
+        Httpun.Response.create
+          ~headers:(Httpun.Headers.of_list [
+            "Connection", "close";
+            "Content-Length", "0";
+          ])
+          `Bad_request
+      in
+      Httpun.Reqd.respond_with_string conn response ""
+    end
+    else begin
+
     (* TODO Review per-chunk allocations. *)
     (* TODO Should the stream be auto-closed? It doesn't even have a closed
        state. The whole thing is just a wrapper for whatever the http/af
@@ -196,6 +212,7 @@ let wrap_handler
         Httpun.Reqd.report_exn conn exn;
         Lwt.return_unit
     end
+    end
   in
 
   httpaf_request_handler
@@ -228,6 +245,14 @@ let wrap_handler_h2
 
     let body =
       H2.Reqd.request_body conn in
+
+    if not (Formats.request_headers_are_valid headers) then begin
+      H2.Body.Reader.close body;
+      let response = H2.Response.create (H2.Status.of_code 400) in
+      H2.Reqd.respond_with_string conn response ""
+    end
+    else begin
+
     let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
       H2.Body.Reader.schedule_read
         body
@@ -303,6 +328,7 @@ let wrap_handler_h2
            requiring report_exn. Is it relevant to this? *)
         H2.Reqd.report_exn conn exn;
         Lwt.return_unit
+    end
     end
   in
 
