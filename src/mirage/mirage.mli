@@ -409,7 +409,8 @@ module Make
     response
   (** Creates a new {!type-response} with the given string as body. [~code] and
       [~status] are two ways to specify the {!type-status} code, which is [200 OK]
-      by default. The headers are empty by default.
+      by default. The headers are empty by default. Raises [Invalid_argument] if a
+      header name or value in [~headers] is invalid; see {!Dream.add_header}.
 
       Note that browsers may interpret lack of a [Content-Type:] header as if its
       value were [application/octet-stream] or [text/html; charset=us-ascii],
@@ -565,13 +566,20 @@ module Make
 
   val add_header : 'a message -> string -> string -> unit
   (** Appends a header with the given name and value. Does not remove any existing
-      headers with the same name. *)
+      headers with the same name.
+
+      Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
+      [value] contains [CR], [LF], [NUL], or another control character besides
+      horizontal tab, or begins or ends with whitespace. *)
 
   val drop_header : 'a message -> string -> unit
   (** Removes all headers with the given name. *)
 
   val set_header : 'a message -> string -> string -> unit
-  (** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}. *)
+  (** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}.
+
+      Raises [Invalid_argument] under the same conditions as {!Dream.add_header};
+      the existing header is left unchanged in that case. *)
 
   (** {1 Cookies}
 

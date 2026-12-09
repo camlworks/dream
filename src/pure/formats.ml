@@ -168,6 +168,68 @@ let is_token_character = function
     true
   | _ -> false
 
+(* RFC 9110 §5.5 field-value. This allows SP, HTAB, visible ASCII and
+   obs-text, but rejects CR, LF, NUL and the other control characters. *)
+let is_header_value_character = function
+  | '\t' | '\x20' .. '\x7E' | '\x80' .. '\xFF' -> true
+  | _ -> false
+
+(* RFC 9110 §5.5 does not allow a field value to begin or end with
+   whitespace. *)
+let is_ows = function
+  | ' ' | '\t' -> true
+  | _ -> false
+
+let validate_header_name name =
+  if name = "" then
+    invalid_arg "Dream: empty header name";
+  if not (for_all is_token_character name) then
+    invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
+
+let validate_header_value value =
+  let length = String.length value in
+  if not (for_all is_header_value_character value)
+    || (length > 0 && (is_ows value.[0] || is_ows value.[length - 1]))
+  then
+    invalid_arg (Printf.sprintf "Dream: invalid header value %S" value)
+
+let validate_header name value =
+  validate_header_name name;
+  validate_header_value value
+
+let headers_are_valid headers =
+  try
+    List.iter (fun (name, value) -> validate_header name value) headers;
+    true
+  with Invalid_argument _ -> false
+
+(* HTTP/2 pseudo-headers have a leading colon, e.g. [:method]. They are not
+   regular header fields, but Dream still exposes the HTTP/2 header list, so
+   accept the pseudo-headers defined for requests. HTTP/2 requires their names
+   to be lowercase. *)
+let request_pseudo_header_names =
+  [":method"; ":scheme"; ":authority"; ":path"; ":protocol"]
+
+let validate_request_header_name name =
+  if String.length name > 0 && name.[0] = ':' then begin
+    if not (List.mem name request_pseudo_header_names) then
+      invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
+  end
+  else
+    validate_header_name name
+
+let validate_request_header name value =
+  validate_request_header_name name;
+  validate_header_value value
+
+let request_headers_are_valid headers =
+  try
+    List.iter
+      (fun (name, value) -> validate_request_header name value)
+      headers;
+    true
+  with Invalid_argument _ -> false
+
 (* RFC 10025 §4.1.1 cookie-octet. *)
 let is_cookie_octet = function
   | '\x21' | '\x23' .. '\x2B' | '\x2D' .. '\x3A' | '\x3C' .. '\x5B'

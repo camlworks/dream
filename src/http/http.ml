@@ -7,6 +7,7 @@
 
 module Body_size_limit = Dream__server.Body_size_limit
 module Catch = Dream__server.Catch
+module Formats = Dream_pure.Formats
 module Helpers = Dream__server.Helpers
 module Log = Dream__server.Log
 module Message = Dream_pure.Message
@@ -89,113 +90,134 @@ let wrap_handler
 
     let request_body =
       Httpun.Reqd.request_body conn in
-    (* TODO Review per-chunk allocations. *)
-    (* TODO Should the stream be auto-closed? It doesn't even have a closed
-       state. The whole thing is just a wrapper for whatever the http/af
-       behavior is. *)
-    let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
-      Httpun.Body.Reader.schedule_read
-        request_body
-        ~on_eof:(fun () -> close 1000)
-        ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
+
+    let reject_invalid_headers () =
+      Httpun.Body.Reader.close request_body;
+      let response =
+        Httpun.Response.create
+          ~headers:(Httpun.Headers.of_list [
+            "Connection", "close";
+            "Content-Length", "0";
+          ])
+          `Bad_request
+      in
+      Httpun.Reqd.respond_with_string conn response ""
     in
-    let close _code =
-      Httpun.Body.Reader.close request_body in
-    let body =
-      Stream.reader ~read ~close ~abort:close in
-    let body =
-      Stream.stream body Stream.no_writer in
 
-    let request : Message.request =
-      Helpers.request ~client ~method_ ~target ~tls ~headers body in
+    let handle_request () =
+      (* TODO Review per-chunk allocations. *)
+      (* TODO Should the stream be auto-closed? It doesn't even have a closed
+         state. The whole thing is just a wrapper for whatever the http/af
+         behavior is. *)
+      let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
+        Httpun.Body.Reader.schedule_read
+          request_body
+          ~on_eof:(fun () -> close 1000)
+          ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
+      in
+      let close _code =
+        Httpun.Body.Reader.close request_body in
+      let body =
+        Stream.reader ~read ~close ~abort:close in
+      let body =
+        Stream.stream body Stream.no_writer in
 
-    set_fd request unix_socket;
+      let request : Message.request =
+        Helpers.request ~client ~method_ ~target ~tls ~headers body in
 
-    (* Call the user's handler. If it raises an exception or returns a promise
-       that rejects with an exception, pass the exception up to Httpun. This
-       will cause it to call its (low-level) error handler with variand `Exn _.
-       A well-behaved Dream app should catch all of its own exceptions and
-       rejections in one of its top-level middlewares.
+      set_fd request unix_socket;
 
-       We don't try to log exceptions here because the behavior is not
-       customizable here. The handler itself is customizable (to catch all)
-       exceptions, and the error callback that gets leaked exceptions is also
-       customizable. *)
-    Lwt.async begin fun () ->
-      Lwt.catch begin fun () ->
-        (* Do the big call. *)
-        let%lwt response = user's_dream_handler request in
+      (* Call the user's handler. If it raises an exception or returns a promise
+         that rejects with an exception, pass the exception up to Httpun. This
+         will cause it to call its (low-level) error handler with variand `Exn _.
+         A well-behaved Dream app should catch all of its own exceptions and
+         rejections in one of its top-level middlewares.
 
-        (* Extract the Dream response's headers. *)
+         We don't try to log exceptions here because the behavior is not
+         customizable here. The handler itself is customizable (to catch all)
+         exceptions, and the error callback that gets leaked exceptions is also
+         customizable. *)
+      Lwt.async begin fun () ->
+        Lwt.catch begin fun () ->
+          (* Do the big call. *)
+          let%lwt response = user's_dream_handler request in
 
-        (* This is the default function that translates the Dream response to an
-           http/af response and sends it. We pre-define the function, however,
-           because it is called from two places:
+          (* Extract the Dream response's headers. *)
 
-           1. Upon a normal response, the function is called unconditionally.
-           2. Upon failure to establish a WebSocket, the function is called to
-              transmit the resulting error response. *)
-        let forward_response response =
-          let%lwt response =
-            Helpers.suppress_body_for_head request response in
-          if Body_size_limit.exceeded request then begin
-            Httpun.Body.Reader.close request_body;
-            Message.set_header response "Connection" "close"
-          end;
-          Message.set_content_length_headers response;
+          (* This is the default function that translates the Dream response to an
+             http/af response and sends it. We pre-define the function, however,
+             because it is called from two places:
 
-          let headers =
-            Httpun.Headers.of_list (Message.all_headers response) in
+             1. Upon a normal response, the function is called unconditionally.
+             2. Upon failure to establish a WebSocket, the function is called to
+                transmit the resulting error response. *)
+          let forward_response response =
+            let%lwt response =
+              Helpers.suppress_body_for_head request response in
+            if Body_size_limit.exceeded request then begin
+              Httpun.Body.Reader.close request_body;
+              Message.set_header response "Connection" "close"
+            end;
+            Message.set_content_length_headers response;
 
-          let status =
-            to_httpun_status (Message.status response) in
+            let headers =
+              Httpun.Headers.of_list (Message.all_headers response) in
 
-          let httpun_response =
-            Httpun.Response.create ~headers status in
-          let body =
-            Httpun.Reqd.respond_with_streaming conn httpun_response in
+            let status =
+              to_httpun_status (Message.status response) in
 
-          Adapt.forward_body response body;
+            let httpun_response =
+              Httpun.Response.create ~headers status in
+            let body =
+              Httpun.Reqd.respond_with_streaming conn httpun_response in
 
-          Lwt.return_unit
-        in
+            Adapt.forward_body response body;
 
-        match Message.get_websocket response with
-        | None ->
-          forward_response response
-        | Some (client_stream, server_stream) ->
-          let error_handler =
-            Error_handler.websocket user's_error_handler request response in
-          ignore error_handler; (* TODO *)
-
-          let proceed () =
-            Httpun_ws.Server_connection.create_websocket
-              (Dream_httpaf.Websocket.websocket_handler client_stream)
-            |> Gluten.make (module Httpun_ws.Server_connection)
-            |> upgrade
+            Lwt.return_unit
           in
 
-          let headers =
-            Httpun.Headers.of_list (Message.all_headers response) in
-
-          Httpun_ws.Handshake.respond_with_upgrade ~headers ~sha1 conn proceed
-          |> function
-          | Ok () -> Lwt.return_unit
-          | Error error_string ->
-            let%lwt () =
-              Message.close_websocket (client_stream, server_stream) in
-            let%lwt response =
-              Error_handler.websocket_handshake
-                user's_error_handler request response error_string
-            in
+          match Message.get_websocket response with
+          | None ->
             forward_response response
+          | Some (client_stream, server_stream) ->
+            let error_handler =
+              Error_handler.websocket user's_error_handler request response in
+            ignore error_handler; (* TODO *)
+
+            let proceed () =
+              Httpun_ws.Server_connection.create_websocket
+                (Dream_httpaf.Websocket.websocket_handler client_stream)
+              |> Gluten.make (module Httpun_ws.Server_connection)
+              |> upgrade
+            in
+
+            let headers =
+              Httpun.Headers.of_list (Message.all_headers response) in
+
+            Httpun_ws.Handshake.respond_with_upgrade ~headers ~sha1 conn proceed
+            |> function
+            | Ok () -> Lwt.return_unit
+            | Error error_string ->
+              let%lwt () =
+                Message.close_websocket (client_stream, server_stream) in
+              let%lwt response =
+                Error_handler.websocket_handshake
+                  user's_error_handler request response error_string
+              in
+              forward_response response
+        end
+        @@ fun exn ->
+          (* TODO There was something in the fork changelogs about not requiring
+             report exn. Is it relevant to this? *)
+          Httpun.Reqd.report_exn conn exn;
+          Lwt.return_unit
       end
-      @@ fun exn ->
-        (* TODO There was something in the fork changelogs about not requiring
-           report exn. Is it relevant to this? *)
-        Httpun.Reqd.report_exn conn exn;
-        Lwt.return_unit
-    end
+    in
+
+    if Formats.headers_are_valid headers then
+      handle_request ()
+    else
+      reject_invalid_headers ()
   in
 
   httpaf_request_handler
@@ -228,82 +250,96 @@ let wrap_handler_h2
 
     let body =
       H2.Reqd.request_body conn in
-    let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
-      H2.Body.Reader.schedule_read
-        body
-        ~on_eof:(fun () -> close 1000)
-        ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
+
+    let reject_invalid_headers () =
+      H2.Body.Reader.close body;
+      let response = H2.Response.create (H2.Status.of_code 400) in
+      H2.Reqd.respond_with_string conn response ""
     in
-    let close _code =
-      H2.Body.Reader.close body in
-    let body =
-      Stream.reader ~read ~close ~abort:close in
-    let body =
-      Stream.stream body Stream.no_writer in
 
-    let request : Message.request =
-      Helpers.request ~client ~method_ ~target ~tls ~headers body in
+    let handle_request () =
+      let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
+        H2.Body.Reader.schedule_read
+          body
+          ~on_eof:(fun () -> close 1000)
+          ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
+      in
+      let close _code =
+        H2.Body.Reader.close body in
+      let body =
+        Stream.reader ~read ~close ~abort:close in
+      let body =
+        Stream.stream body Stream.no_writer in
 
-    set_fd request unix_socket;
+      let request : Message.request =
+        Helpers.request ~client ~method_ ~target ~tls ~headers body in
 
-    (* Call the user's handler. If it raises an exception or returns a promise
-       that rejects with an exception, pass the exception up to Httpaf. This
-       will cause it to call its (low-level) error handler with variand `Exn _.
-       A well-behaved Dream app should catch all of its own exceptions and
-       rejections in one of its top-level middlewares.
+      set_fd request unix_socket;
 
-       We don't try to log exceptions here because the behavior is not
-       customizable here. The handler itself is customizable (to catch all)
-       exceptions, and the error callback that gets leaked exceptions is also
-       customizable. *)
-    Lwt.async begin fun () ->
-      Lwt.catch begin fun () ->
-        (* Do the big call. *)
-        let%lwt response = user's_dream_handler request in
+      (* Call the user's handler. If it raises an exception or returns a promise
+         that rejects with an exception, pass the exception up to Httpaf. This
+         will cause it to call its (low-level) error handler with variand `Exn _.
+         A well-behaved Dream app should catch all of its own exceptions and
+         rejections in one of its top-level middlewares.
 
-        (* Extract the Dream response's headers. *)
+         We don't try to log exceptions here because the behavior is not
+         customizable here. The handler itself is customizable (to catch all)
+         exceptions, and the error callback that gets leaked exceptions is also
+         customizable. *)
+      Lwt.async begin fun () ->
+        Lwt.catch begin fun () ->
+          (* Do the big call. *)
+          let%lwt response = user's_dream_handler request in
 
-        let forward_response response =
-          let%lwt response =
-            Helpers.suppress_body_for_head request response in
-          Message.drop_content_length_headers response;
-          Message.lowercase_headers response;
-          let headers =
-            H2.Headers.of_list (Message.all_headers response) in
-          let status =
-            to_h2_status (Message.status response) in
-          let h2_response =
-            H2.Response.create ~headers status in
-          let body =
-            H2.Reqd.respond_with_streaming conn h2_response in
+          (* Extract the Dream response's headers. *)
 
-          (* Stop reading a rejected body, then send the 413 as a complete
-             response. h2 stops accepting the rest of the request body once the
-             response is complete, so the peer is not left uploading, and the
-             client sees a clean 413 rather than a stream error. *)
-          if Body_size_limit.exceeded request then
-            H2.Body.Reader.close (H2.Reqd.request_body conn);
-          Adapt.forward_body_h2 response body;
+          let forward_response response =
+            let%lwt response =
+              Helpers.suppress_body_for_head request response in
+            Message.drop_content_length_headers response;
+            Message.lowercase_headers response;
+            let headers =
+              H2.Headers.of_list (Message.all_headers response) in
+            let status =
+              to_h2_status (Message.status response) in
+            let h2_response =
+              H2.Response.create ~headers status in
+            let body =
+              H2.Reqd.respond_with_streaming conn h2_response in
 
-          Lwt.return_unit
-        in
+            (* Stop reading a rejected body, then send the 413 as a complete
+               response. h2 stops accepting the rest of the request body once the
+               response is complete, so the peer is not left uploading, and the
+               client sees a clean 413 rather than a stream error. *)
+            if Body_size_limit.exceeded request then
+              H2.Body.Reader.close (H2.Reqd.request_body conn);
+            Adapt.forward_body_h2 response body;
 
-        match Message.get_websocket response with
-        | None ->
-          forward_response response
-        | Some _ ->
-        (* TODO DOC H2 appears not to support WebSocket upgrade at present.
-           RFC 8441. *)
-        (* TODO DOC Do we need a CONNECT method? Do users need to be informed of
-           this? *)
+            Lwt.return_unit
+          in
+
+          match Message.get_websocket response with
+          | None ->
+            forward_response response
+          | Some _ ->
+          (* TODO DOC H2 appears not to support WebSocket upgrade at present.
+             RFC 8441. *)
+          (* TODO DOC Do we need a CONNECT method? Do users need to be informed of
+             this? *)
+            Lwt.return_unit
+        end
+        @@ fun exn ->
+          (* TODO LATER There was something in the fork changelogs about not
+             requiring report_exn. Is it relevant to this? *)
+          H2.Reqd.report_exn conn exn;
           Lwt.return_unit
       end
-      @@ fun exn ->
-        (* TODO LATER There was something in the fork changelogs about not
-           requiring report_exn. Is it relevant to this? *)
-        H2.Reqd.report_exn conn exn;
-        Lwt.return_unit
-    end
+    in
+
+    if Formats.request_headers_are_valid headers then
+      handle_request ()
+    else
+      reject_invalid_headers ()
   in
 
   httpaf_request_handler

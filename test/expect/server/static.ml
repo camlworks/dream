@@ -216,21 +216,18 @@ let%expect_test _ =
     304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:01 GMT" |}]
 
 (* Origin: not from an upstream suite; added for Dream. An If-None-Match with
-   no entity-tags (empty, blank, or only a comma), and an If-None-Match with no
-   ETag in the response, each with a matching If-Modified-Since.
-   If-None-Match takes precedence. *)
+   no entity-tags (empty or only a comma), and an If-None-Match with no ETag in
+   the response, each with a matching If-Modified-Since. If-None-Match takes
+   precedence. *)
 let%expect_test _ =
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", ""; "If-Modified-Since", lm0];
-  conditional ~etag:"\"foo\"" ~last_modified:lm0
-    ["If-None-Match", " "; "If-Modified-Since", lm0];
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", ","; "If-Modified-Since", lm0];
   conditional ~last_modified:lm0
     ["If-None-Match", "\"foo\""; "If-Modified-Since", lm0];
   [%expect {|
     200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    200  If-None-Match: " ", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
