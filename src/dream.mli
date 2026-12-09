@@ -522,7 +522,7 @@ val add_header : 'a message -> string -> string -> unit
 
     Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
     [value] contains [CR], [LF], [NUL], or another control character besides
-    horizontal tab. *)
+    horizontal tab, or begins or ends with whitespace. *)
 (* TODO Does this fit on one line in the docs now? *)
 
 val drop_header : 'a message -> string -> unit

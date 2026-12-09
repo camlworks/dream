@@ -177,4 +177,29 @@ let tests = "headers", [
       Dream.response ~headers:[":status", "200"] "")
   end;
 
+  "header validation: unknown pseudo-header is rejected in requests" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":foo", "bar"] "")
+  end;
+
+  "header validation: response pseudo-header is rejected in requests" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":status", "200"] "")
+  end;
+
+  "header validation: pseudo-header names must be lowercase" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":Method", "GET"] "")
+  end;
+
+  "header validation: leading whitespace in value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", " value"] "")
+  end;
+
+  "header validation: trailing whitespace in value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", "value\t"] "")
+  end;
+
 ]

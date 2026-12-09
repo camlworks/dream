@@ -174,6 +174,12 @@ let is_header_value_character = function
   | '\t' | '\x20' .. '\x7E' | '\x80' .. '\xFF' -> true
   | _ -> false
 
+(* RFC 9110 §5.5 does not allow a field value to begin or end with
+   whitespace. *)
+let is_ows = function
+  | ' ' | '\t' -> true
+  | _ -> false
+
 let validate_header_name name =
   if name = "" then
     invalid_arg "Dream: empty header name";
@@ -181,7 +187,10 @@ let validate_header_name name =
     invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
 
 let validate_header_value value =
-  if not (for_all is_header_value_character value) then
+  let length = String.length value in
+  if not (for_all is_header_value_character value)
+    || (length > 0 && (is_ows value.[0] || is_ows value.[length - 1]))
+  then
     invalid_arg (Printf.sprintf "Dream: invalid header value %S" value)
 
 let validate_header name value =
@@ -196,13 +205,14 @@ let headers_are_valid headers =
 
 (* HTTP/2 pseudo-headers have a leading colon, e.g. [:method]. They are not
    regular header fields, but Dream still exposes the HTTP/2 header list, so
-   accept them when validating requests. *)
+   accept the pseudo-headers defined for requests. HTTP/2 requires their names
+   to be lowercase. *)
+let request_pseudo_header_names =
+  [":method"; ":scheme"; ":authority"; ":path"; ":protocol"]
+
 let validate_request_header_name name =
   if String.length name > 0 && name.[0] = ':' then begin
-    if String.length name = 1
-      || not (for_all is_token_character
-        (String.sub name 1 (String.length name - 1)))
-    then
+    if not (List.mem name request_pseudo_header_names) then
       invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
   end
   else

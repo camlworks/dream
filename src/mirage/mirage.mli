@@ -570,7 +570,7 @@ module Make
 
       Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
       [value] contains [CR], [LF], [NUL], or another control character besides
-      horizontal tab. *)
+      horizontal tab, or begins or ends with whitespace. *)
 
   val drop_header : 'a message -> string -> unit
   (** Removes all headers with the given name. *)
