@@ -491,23 +491,53 @@ let split_origin_form string =
   in
   path, query
 
+let is_digit = function
+  | '0' .. '9' -> true
+  | _ -> false
+
+(* The authority-form, "host:port" (RFC 9112 section 3.2.3): no '/', '?' or
+   '#', a non-empty host, and digits after the last ':', since an IPv6 literal
+   in brackets contains colons of its own. *)
+let is_authority_form string =
+  not (String.contains string '/') &&
+  not (String.contains string '?') &&
+  not (String.contains string '#') &&
+  match String.rindex_opt string ':' with
+  | None | Some 0 -> false
+  | Some i ->
+    let port = String.sub string (i + 1) (String.length string - i - 1) in
+    port <> "" && for_all is_digit port
+
 let split_target string =
-  (* Only origin-form targets (the common case) begin with '/', and they are the
-     only form affected by the leading-"//" bug (issue #248), so handle them
-     directly. Absolute-form (proxied requests, e.g. "http://host/path"),
-     authority-form, and asterisk-form legitimately carry an authority or are not
-     a path at all; defer those to [Uri.of_string], which parses the authority
-     correctly. *)
+  (* Origin-form targets (the common case) begin with '/', and they are the only
+     form affected by the leading-"//" bug (issue #248). Absolute-form and
+     asterisk-form go to [Uri.of_string]. The authority-form is checked first,
+     because Uri reads "host:port" as a scheme and a path. *)
   if String.length string > 0 && string.[0] = '/' then
     split_origin_form string
   else
-    let uri = Uri.of_string string in
-    let query =
-      match Uri.verbatim_query uri with
-      | Some query -> query
-      | None -> ""
-    in
-    Uri.path uri, query
+    (* The authority-form (RFC 9112 section 3.2.3), used only with CONNECT, is
+       "host:port" and has no path. [Uri.of_string] would read "host" as a
+       scheme and "port" as the path. *)
+    if is_authority_form string then
+      "", ""
+    else
+      let uri = Uri.of_string string in
+      let query =
+        match Uri.verbatim_query uri with
+        | Some query -> query
+        | None -> ""
+      in
+      (* In an absolute-form target such as "http://h", an empty path is
+         equivalent to "/" (RFC 9110 section 4.2.3). That section excepts the
+         target of an OPTIONS request, which this function cannot see, so
+         "OPTIONS http://h", a server-wide OPTIONS, also gets "/". *)
+      let path =
+        match Uri.path uri, Uri.host uri with
+        | "", Some _ -> "/"
+        | path, _ -> path
+      in
+      path, query
 
 let from_path =
   (* Not tail-recursive. *)

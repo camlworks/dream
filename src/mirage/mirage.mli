@@ -2081,7 +2081,19 @@ module Make
       invalid. See {!set_cookie}. *)
 
   val split_target : string -> string * string
-  (** Splits a request target into a path and a query string. *)
+  (** Splits a request target into a path and a query string.
+
+      An absolute-form target with an empty path, such as ["http://h"], has the
+      path ["/"], because an empty path is equivalent to an absolute path of
+      ["/"] ({{:https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3} RFC 9110
+      §4.2.3}). That section excepts the target of a server-wide OPTIONS
+      request, but this function does not receive the method, so it returns
+      ["/"] for that case as well.
+
+      An authority-form target, such as ["www.example.com:80"], which is used
+      only with CONNECT requests, has no path
+      ({{:https://www.rfc-editor.org/rfc/rfc9112#section-3.2.3} RFC 9112
+      §3.2.3}), so the path is [""]. *)
 
   val from_path : string -> string list
   (** Splits the string into components on [/] and percent-decodes each component.

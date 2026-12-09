@@ -187,6 +187,10 @@ let path_field : string list Message.field =
 (* TODO It would be nice not to repeat the work of splitting the path and query
    string. *)
 (* TODO Remove this from the API. *)
+(* TODO A server-wide OPTIONS request in absolute-form, with an empty path and no
+   query, is the asterisk-form "*" (RFC 9112 section 3.2.4), but [split_target]
+   does not see the method and so gives "/" (RFC 9110 section 4.2.3). The method
+   is available here, so this function could tell the two apart. *)
 let path the_request =
   match Message.field the_request path_field with
   | Some path -> path
