@@ -430,12 +430,15 @@ let is_digit = function
   | '0' .. '9' -> true
   | _ -> false
 
-(* "host:port": no '/', and digits after the last ':'. The host may be an IPv6
-   literal in brackets, which contains ':' itself. *)
+(* The authority-form, "host:port" (RFC 9112 section 3.2.3): no '/', '?' or
+   '#', a non-empty host, and digits after the last ':', since an IPv6 literal
+   in brackets contains colons of its own. *)
 let is_authority_form string =
   not (String.contains string '/') &&
+  not (String.contains string '?') &&
+  not (String.contains string '#') &&
   match String.rindex_opt string ':' with
-  | None -> false
+  | None | Some 0 -> false
   | Some i ->
     let port = String.sub string (i + 1) (String.length string - i - 1) in
     port <> "" && for_all is_digit port
