@@ -24,13 +24,75 @@ let strip_weak tag =
   else
     tag
 
+(* An entity-tag list (RFC 9110 §8.8.3): entity-tags, each an optional weakness
+   prefix [W/] and a quoted opaque tag, separated by commas and optional
+   whitespace. Opaque tags may contain commas, but only [etagc] characters.
+   Returns the opaque tags with their quotes and without any weakness prefix
+   or [None] if the list is malformed. *)
+let parse_entity_tags value =
+  let length = String.length value in
+  let is_ows c = c = ' ' || c = '\t' in
+  let is_etagc c =
+    c = '\x21' || (c >= '\x23' && c <= '\x7E') || Char.code c >= 0x80
+  in
+  let rec skip_ows index =
+    if index < length && is_ows value.[index] then skip_ows (index + 1)
+    else index
+  in
+  (* Parses one entity-tag at [index]. Returns the quoted opaque tag and the
+     index just past its closing quote. *)
+  let parse_tag index =
+    let index =
+      if index + 1 < length && value.[index] = 'W' && value.[index + 1] = '/'
+      then index + 2
+      else index
+    in
+    if index >= length || value.[index] <> '"' then
+      None
+    else
+      let rec scan i =
+        if i >= length then
+          None
+        else if value.[i] = '"' then
+          Some (String.sub value index (i + 1 - index), i + 1)
+        else if is_etagc value.[i] then
+          scan (i + 1)
+        else
+          None
+      in
+      scan (index + 1)
+  in
+  (* A comma is required between entity-tags. Empty elements (extra commas)
+     are tolerated, as recipients must ignore a reasonable number of them
+     (RFC 9110 §5.6.1). *)
+  let rec parse_list tags index =
+    let index = skip_ows index in
+    if index >= length then
+      Some (List.rev tags)
+    else if value.[index] = ',' then
+      parse_list tags (index + 1)
+    else
+      match parse_tag index with
+      | None -> None
+      | Some (tag, next) ->
+        let after = skip_ows next in
+        if after < length && value.[after] <> ',' then
+          None
+        else
+          parse_list (tag::tags) after
+  in
+  parse_list [] 0
+
 let if_none_match request etag =
-  let matches tag = strip_weak (String.trim tag) = strip_weak etag in
+  let etag = strip_weak (String.trim etag) in
   match Message.header request "If-None-Match" with
   | None -> false
   | Some value ->
     let value = String.trim value in
-    value = "*" || List.exists matches (String.split_on_char ',' value)
+    value = "*" ||
+    match parse_entity_tags value with
+    | Some tags -> List.mem etag tags
+    | None -> false
 
 (* [If-Modified-Since] is only consulted when there is no [If-None-Match]
    (RFC 9110 §13.1.3). The representation is unmodified if [Last-Modified] is no
