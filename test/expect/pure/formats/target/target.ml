@@ -78,8 +78,43 @@ let%expect_test _ =
   decode "http://h?x";
   [%expect {| "/" "x" |}]
 
+(* An absolute-form target with a port and an empty path, the shape a proxy
+   receives. *)
+let%expect_test _ =
+  decode "http://host:8080";
+  decode "http://host:8080?x";
+  [%expect {|
+    "/" ""
+    "/" "x" |}]
+
 (* Origin: RFC 9112 section 3.2.3, the example of the authority-form, at
    https://www.rfc-editor.org/rfc/rfc9112#section-3.2.3 *)
 let%expect_test _ =
   decode "www.example.com:80";
   [%expect {| "" "" |}]
+
+(* The uri-host of an authority-form may be an IP-literal (RFC 3986 section
+   3.2.2), which contains ':' itself, so the port is after the last colon, not
+   after the first one. *)
+let%expect_test _ =
+  decode "[::1]:80";
+  decode "[2001:db8::1]:443";
+  [%expect {|
+    "" ""
+    "" "" |}]
+
+(* These are not authority-forms and must keep their previous parsing: a host
+   with no port, a port that is not all digits, an authority-form with a query,
+   an empty host, and a bare query. *)
+let%expect_test _ =
+  decode "example.com";
+  decode "example.com:http";
+  decode "example.com:80?x";
+  decode ":80";
+  decode "?a:1";
+  [%expect {|
+    "example.com" ""
+    "http" ""
+    "80" "x"
+    "80" ""
+    "" "a:1" |}]
