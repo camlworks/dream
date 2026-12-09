@@ -440,12 +440,10 @@ let is_authority_form string =
       (String.to_seq port)
 
 let split_target string =
-  (* Only origin-form targets (the common case) begin with '/', and they are the
-     only form affected by the leading-"//" bug (issue #248), so handle them
-     directly. Absolute-form (proxied requests, e.g. "http://host/path"),
-     authority-form, and asterisk-form legitimately carry an authority or are not
-     a path at all; defer those to [Uri.of_string], which parses the authority
-     correctly. *)
+  (* Origin-form targets (the common case) begin with '/', and they are the only
+     form affected by the leading-"//" bug (issue #248). Absolute-form and
+     asterisk-form go to [Uri.of_string]. The authority-form is checked first,
+     because Uri reads "host:port" as a scheme and a path. *)
   if String.length string > 0 && string.[0] = '/' then
     split_origin_form string
   else
