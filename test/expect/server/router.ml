@@ -1336,12 +1336,14 @@ let%expect_test _ =
    duplicate wildcard names are rejected ("/a/{x}/b/{x...}"). *)
 let%expect_test _ =
   show_tokens "/a/:x/b/:x";
+  (* Registration rejects the pattern: [Dream.get] parses it, so the failure
+     is raised while the route list is built, before any request exists. *)
   begin
     try
-      show "/a/1/b/2" @@ Dream.router [
-        Dream.get "/a/:x/b/:x" (fun request ->
-          Dream.respond (Dream.param request "x"));
-      ]
+      let _router = Dream.router [
+        Dream.get "/a/:x/b/:x" (fun _ -> Dream.respond "");
+      ] in
+      ()
     with Failure message -> print_endline message
   end;
   [%expect {|
