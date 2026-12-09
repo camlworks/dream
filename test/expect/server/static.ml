@@ -268,6 +268,38 @@ let%expect_test _ =
     200  If-None-Match: "W/\"truc" |}]
   (* Go gives the same results. *)
 
+(* A comma is mandatory between entity-tags: whitespace alone does not
+   separate them, so the list is malformed and matches nothing (RFC 9110
+   §5.6.1). OWS is allowed around the comma, [W/] is ignored by weak
+   comparison, and the characters inside an opaque tag must be [etagc], so a
+   space or tab does not belong there. *)
+let%expect_test _ =
+  conditional ~etag:"\"a\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\" \"b\""];
+  conditional ~etag:"\"b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\" \"b\""];
+  conditional ~etag:"\"a\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\"\t\"b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"x\" , \"a,b\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/\"foo\""];
+  conditional ~etag:"W/\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "\"foo\""];
+  conditional ~etag:"\"a b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a b\""];
+  conditional ~etag:"\"a\tb\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\tb\""];
+  [%expect {|
+    200  If-None-Match: "\"a\" \"b\""
+    200  If-None-Match: "\"a\" \"b\""
+    200  If-None-Match: "\"a\"\t\"b\""
+    304  If-None-Match: "\"x\" , \"a,b\""
+    304  If-None-Match: "W/\"foo\""
+    304  If-None-Match: "\"foo\""
+    200  If-None-Match: "\"a b\""
+    200  If-None-Match: "\"a\tb\"" |}]
+
 
 (* Dream.from_filesystem, in a temporary directory. *)
 
