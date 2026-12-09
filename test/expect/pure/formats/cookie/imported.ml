@@ -35,6 +35,12 @@ let parse string =
 let show =
   Printf.printf "%S\n"
 
+let show_or_exn f =
+  match f () with
+  | header -> show header
+  | exception Invalid_argument message ->
+    Printf.printf "Invalid_argument %S\n" message
+
 
 
 (* Parsing Cookie: headers. *)
@@ -129,20 +135,21 @@ let%expect_test _ =
    test_cookie_domain_resolving (L439) and test_cookie_unicode_dumping
    (L443). *)
 let%expect_test _ =
-  show @@ Dream.to_set_cookie "foo" "?foo" ~path:"/";
-  show @@ Dream.to_set_cookie "foo" "bar" ~domain:"\xe2\x98\x83.com" ~path:"/";
-  show @@ Dream.to_set_cookie "foo" "\xe2\x98\x83" ~path:"/";
+  show_or_exn (fun () -> Dream.to_set_cookie "foo" "?foo" ~path:"/");
+  show_or_exn (fun () ->
+    Dream.to_set_cookie "foo" "bar" ~domain:"\xe2\x98\x83.com" ~path:"/");
+  show_or_exn (fun () -> Dream.to_set_cookie "foo" "\xe2\x98\x83" ~path:"/");
   [%expect {|
     "foo=?foo; Path=/"
-    "foo=bar; Domain=\226\152\131.com; Path=/"
-    "foo=\226\152\131; Path=/" |}]
+    Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\\226\\152\\131.com\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie value \"\\226\\152\\131\"" |}]
   (* Upstream (Werkzeug): the domain is IDNA-encoded (xn--n3h.com), and the
-     value is octal-escaped: "\"\\342\\230\\203\"". No action in Dream's
-     output: names and values are written as given, and the caller must encode
-     them as cookie-octets (RFC 10025 §4.1.1), for example with
-     Dream.to_base64url; octal escapes are a Python convention. A non-ASCII
-     Domain makes user agents ignore the cookie entirely (RFC 10025 §5.7, step
-     8), so the caller must pass an A-label (xn--n3h.com). *)
+     value is octal-escaped: "\"\\342\\230\\203\"". No action: Dream raises
+     Invalid_argument for both instead of encoding them. A non-ASCII Domain
+     makes user agents ignore the cookie entirely (RFC 10025 §5.7, step 8), so
+     the caller must pass an A-label (xn--n3h.com). A value must be
+     cookie-octets (§4.1.1), which the caller can produce with
+     Dream.to_base64url; octal escapes are a Python convention. *)
 
 (* Origin: Werkzeug test_http.py, test_cookie_maxsize (L473). *)
 let%expect_test _ =
@@ -155,7 +162,8 @@ let%expect_test _ =
     4086 |}]
   (* Upstream (Werkzeug): the first is 4093 bytes long with its default
      "; Path=/"; the second triggers a "cookie is too large" warning. No
-     action: Dream enforces no cookie size or count limits. User agents ignore
-     a cookie whose name and value exceed 4096 octets, or an attribute value
-     over 1024 octets (RFC 10025 §5.6), and set their own count limits
-     (§6.1). *)
+     action: user agents ignore a cookie whose name and value exceed 4096
+     octets, or an attribute value over 1024 octets (RFC 10025 §5.6), so
+     Dream.to_set_cookie raises Invalid_argument past those limits, and the
+     whole Set-Cookie line may exceed 4096 octets. User agents set their own
+     count limits (§6.1). *)
