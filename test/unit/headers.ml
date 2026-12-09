@@ -7,6 +7,11 @@
 
 let (-:) name f = Alcotest.test_case name `Quick f
 
+let raises_invalid_argument f =
+  match f () with
+  | _ -> Alcotest.fail "expected Invalid_argument"
+  | exception Invalid_argument _ -> ()
+
 
 
 let tests = "headers", [
@@ -112,6 +117,89 @@ let tests = "headers", [
     |> Dream.sort_headers
     |> Alcotest.(check (list (pair string string))) "all_headers"
       ["A", "f"; "D", "e"]
+  end;
+
+  "header validation: CRLF in request name" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A\r\nB", "c"] "")
+  end;
+
+  "header validation: CRLF in request value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", "b\r\nc"] "")
+  end;
+
+  "header validation: LF in request value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", "b\nc"] "")
+  end;
+
+  "header validation: NUL in request value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", "b\000c"] "")
+  end;
+
+  "header validation: CRLF in response value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.response ~headers:["A", "b\r\nc"] "")
+  end;
+
+  "header validation: add_header rejects CRLF" -: begin fun () ->
+    let request = Dream.request "" in
+    raises_invalid_argument (fun () -> Dream.add_header request "A" "b\r\nc");
+    Dream.all_headers request
+    |> Alcotest.(check (list (pair string string))) "all_headers" []
+  end;
+
+  "header validation: set_header leaves old header on failure" -: begin fun () ->
+    let request = Dream.request ~headers:["A", "old"] "" in
+    raises_invalid_argument (fun () -> Dream.set_header request "A" "new\r\n");
+    Dream.all_headers request
+    |> Alcotest.(check (list (pair string string))) "all_headers"
+      ["A", "old"]
+  end;
+
+  "header validation: obs-text is allowed" -: begin fun () ->
+    let request = Dream.request ~headers:["A", "b\128c"] "" in
+    Dream.header request "A"
+    |> Alcotest.(check (option string)) "header" (Some "b\128c")
+  end;
+
+  "header validation: HTTP/2 pseudo-headers are accepted in requests" -: begin fun () ->
+    let request =
+      Dream.request ~headers:[":method", "GET"; ":path", "/"] "" in
+    Dream.header request ":path"
+    |> Alcotest.(check (option string)) "header" (Some "/")
+  end;
+
+  "header validation: pseudo-headers are rejected in responses" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.response ~headers:[":status", "200"] "")
+  end;
+
+  "header validation: unknown pseudo-header is rejected in requests" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":foo", "bar"] "")
+  end;
+
+  "header validation: response pseudo-header is rejected in requests" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":status", "200"] "")
+  end;
+
+  "header validation: pseudo-header names must be lowercase" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:[":Method", "GET"] "")
+  end;
+
+  "header validation: leading whitespace in value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", " value"] "")
+  end;
+
+  "header validation: trailing whitespace in value" -: begin fun () ->
+    raises_invalid_argument (fun () ->
+      Dream.request ~headers:["A", "value\t"] "")
   end;
 
 ]

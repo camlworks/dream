@@ -1,5 +1,6 @@
 module Catch = Dream__server.Catch
 module Error_template = Dream__server.Error_template
+module Formats = Dream_pure.Formats
 module Method = Dream_pure.Method
 module Helpers = Dream__server.Helpers
 module Log = Dream__server.Log
@@ -29,6 +30,22 @@ let wrap_handler_httpaf _user's_error_handler user's_dream_handler =
     let headers = H1.Headers.to_list httpaf_request.headers in
     let body    = H1.Reqd.request_body reqd in
 
+    let reject_invalid_headers () =
+      H1.Body.Reader.close body;
+      let response =
+        H1.Response.create
+          ~headers:(H1.Headers.of_list [
+            "Connection", "close";
+            "Content-Length", "0";
+          ])
+          `Bad_request
+      in
+      H1.Reqd.respond_with_string reqd response ""
+    in
+
+    if not (Formats.headers_are_valid headers) then
+      reject_invalid_headers ()
+    else
     let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
       H1.Body.Reader.schedule_read
         body

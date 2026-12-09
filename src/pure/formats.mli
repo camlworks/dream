@@ -10,6 +10,13 @@
 
 
 val html_escape : string -> string
+
+val validate_header_name : string -> unit
+val validate_header_value : string -> unit
+val validate_header : string -> string -> unit
+val headers_are_valid : (string * string) list -> bool
+val validate_request_header : string -> string -> unit
+val request_headers_are_valid : (string * string) list -> bool
 val to_base64url : string -> string
 val from_base64url : string -> string option
 val to_percent_encoded : ?international:bool -> string -> string

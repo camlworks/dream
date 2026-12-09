@@ -6,6 +6,7 @@
 
 
 module Catch = Dream__server.Catch
+module Formats = Dream_pure.Formats
 module Helpers = Dream__server.Helpers
 module Log = Dream__server.Log
 module Message = Dream_pure.Message
@@ -88,6 +89,23 @@ let wrap_handler
 
     let body =
       Httpun.Reqd.request_body conn in
+
+    let reject_invalid_headers () =
+      Httpun.Body.Reader.close body;
+      let response =
+        Httpun.Response.create
+          ~headers:(Httpun.Headers.of_list [
+            "Connection", "close";
+            "Content-Length", "0";
+          ])
+          `Bad_request
+      in
+      Httpun.Reqd.respond_with_string conn response ""
+    in
+
+    if not (Formats.headers_are_valid headers) then
+      reject_invalid_headers ()
+    else
     (* TODO Review per-chunk allocations. *)
     (* TODO Should the stream be auto-closed? It doesn't even have a closed
        state. The whole thing is just a wrapper for whatever the http/af
@@ -219,6 +237,16 @@ let wrap_handler_h2
 
     let body =
       H2.Reqd.request_body conn in
+
+    let reject_invalid_headers () =
+      H2.Body.Reader.close body;
+      let response = H2.Response.create (H2.Status.of_code 400) in
+      H2.Reqd.respond_with_string conn response ""
+    in
+
+    if not (Formats.request_headers_are_valid headers) then
+      reject_invalid_headers ()
+    else
     let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
       H2.Body.Reader.schedule_read
         body

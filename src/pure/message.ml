@@ -64,6 +64,9 @@ let request
     client_stream
     server_stream =
 
+  List.iter
+    (fun (name, value) -> Formats.validate_request_header name value)
+    headers;
   let method_ =
     match (method_ :> Method.method_ option) with
     | None -> `GET
@@ -99,6 +102,9 @@ let set_target request target =
 (* Responses *)
 
 let response ?status ?code ?(headers = []) client_stream server_stream =
+  List.iter
+    (fun (name, value) -> Formats.validate_header name value)
+    headers;
   let status =
     match status, code with
     | None, None -> `OK
@@ -157,8 +163,17 @@ let has_header message name =
   try ignore (header_basic name message); true
   with Not_found -> false
 
-let add_header message name value =
+let add_header_unchecked message name value =
   message.headers <- message.headers @ [(name, value)]
+
+let validate_header_for_message message name value =
+  match message.kind with
+  | Request -> Formats.validate_request_header name value
+  | Response -> Formats.validate_header name value
+
+let add_header message name value =
+  validate_header_for_message message name value;
+  add_header_unchecked message name value
 
 let drop_header message name =
   let name = String.lowercase_ascii name in
@@ -167,10 +182,20 @@ let drop_header message name =
     |> List.filter (fun (name', _) -> String.lowercase_ascii name' <> name)
 
 let set_header message name value =
+  validate_header_for_message message name value;
   drop_header message name;
-  add_header message name value
+  add_header_unchecked message name value
 
 let set_all_headers message headers =
+  (match message.kind with
+   | Request ->
+     List.iter
+       (fun (name, value) -> Formats.validate_request_header name value)
+       headers
+   | Response ->
+     List.iter
+       (fun (name, value) -> Formats.validate_header name value)
+       headers);
   message.headers <- headers
 
 let sort_headers headers =
