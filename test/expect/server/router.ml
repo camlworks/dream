@@ -1326,3 +1326,26 @@ let%expect_test _ =
   [%expect {|
     Response: 200 OK
     foo |}]
+
+
+
+(* Duplicate parameter names. *)
+
+(* Origin: Go src/net/http/pattern_test.go, L150, at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/pattern_test.go#L150:
+   duplicate wildcard names are rejected ("/a/{x}/b/{x...}"). *)
+let%expect_test _ =
+  show_tokens "/a/:x/b/:x";
+  (* Registration rejects the pattern: [Dream.get] parses it, so the failure
+     is raised while the route list is built, before any request exists. *)
+  begin
+    try
+      let _router = Dream.router [
+        Dream.get "/a/:x/b/:x" (fun _ -> Dream.respond "");
+      ] in
+      ()
+    with Failure message -> print_endline message
+  end;
+  [%expect {|
+    Duplicate path parameter name 'x' in '/a/:x/b/:x'
+    Duplicate path parameter name 'x' in '/a/:x/b/:x' |}]
