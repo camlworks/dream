@@ -31,7 +31,7 @@ let wrap_handler_httpaf _user's_error_handler user's_dream_handler =
     let headers = H1.Headers.to_list httpaf_request.headers in
     let request_body = H1.Reqd.request_body reqd in
 
-    if not (Formats.headers_are_valid headers) then begin
+    let reject_invalid_headers () =
       H1.Body.Reader.close request_body;
       let response =
         H1.Response.create
@@ -42,92 +42,97 @@ let wrap_handler_httpaf _user's_error_handler user's_dream_handler =
           `Bad_request
       in
       H1.Reqd.respond_with_string reqd response ""
-    end
-    else begin
-
-    let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
-      H1.Body.Reader.schedule_read
-        request_body
-        ~on_eof:(fun () -> close 1000)
-        ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
     in
-    let close _close =
-      H1.Body.Reader.close request_body in
-    let abort _close =
-      H1.Body.Reader.close request_body in
-    let body =
-      Stream.reader ~read ~close ~abort in
 
-    let client_stream = Stream.(stream no_reader no_writer) in
-    let server_stream = Stream.(stream body no_writer) in
+    let handle_request () =
+      let read ~data ~flush:_ ~ping:_ ~pong:_ ~close ~exn:_ =
+        H1.Body.Reader.schedule_read
+          request_body
+          ~on_eof:(fun () -> close 1000)
+          ~on_read:(fun buffer ~off ~len -> data buffer off len true false)
+      in
+      let close _close =
+        H1.Body.Reader.close request_body in
+      let abort _close =
+        H1.Body.Reader.close request_body in
+      let body =
+        Stream.reader ~read ~close ~abort in
 
-    let request = Message.request ~method_ ~target ~headers client_stream server_stream in
+      let client_stream = Stream.(stream no_reader no_writer) in
+      let server_stream = Stream.(stream body no_writer) in
 
-    (* Call the user's handler. If it raises an exception or returns a promise
-       that rejects with an exception, pass the exception up to Httpaf. This
-       will cause it to call its (low-level) error handler with variand `Exn _.
-       A well-behaved Dream app should catch all of its own exceptions and
-       rejections in one of its top-level middlewares.
+      let request = Message.request ~method_ ~target ~headers client_stream server_stream in
 
-       We don't try to log exceptions here because the behavior is not
-       customizable here. The handler itself is customizable (to catch all)
-       exceptions, and the error callback that gets leaked exceptions is also
-       customizable. *)
-    Lwt.async begin fun () ->
-      Lwt.catch begin fun () ->
-        (* Do the big call. *)
-        let%lwt response = user's_dream_handler request in
+      (* Call the user's handler. If it raises an exception or returns a promise
+         that rejects with an exception, pass the exception up to Httpaf. This
+         will cause it to call its (low-level) error handler with variand `Exn _.
+         A well-behaved Dream app should catch all of its own exceptions and
+         rejections in one of its top-level middlewares.
 
-        (* Extract the Dream response's headers. *)
+         We don't try to log exceptions here because the behavior is not
+         customizable here. The handler itself is customizable (to catch all)
+         exceptions, and the error callback that gets leaked exceptions is also
+         customizable. *)
+      Lwt.async begin fun () ->
+        Lwt.catch begin fun () ->
+          (* Do the big call. *)
+          let%lwt response = user's_dream_handler request in
 
-        (* This is the default function that translates the Dream response to an
-           http/af response and sends it. We pre-define the function, however,
-           because it is called from two places:
+          (* Extract the Dream response's headers. *)
 
-           1. Upon a normal response, the function is called unconditionally.
-           2. Upon failure to establish a WebSocket, the function is called to
-              transmit the resulting error response. *)
-        let forward_response response =
-          let%lwt response =
-            Helpers.suppress_body_for_head request response in
-          if Body_size_limit.exceeded request then begin
-            H1.Body.Reader.close request_body;
-            Message.set_header response "Connection" "close"
-          end;
-          Message.set_content_length_headers response;
+          (* This is the default function that translates the Dream response to an
+             http/af response and sends it. We pre-define the function, however,
+             because it is called from two places:
 
-          let headers =
-            H1.Headers.of_list (Message.all_headers response) in
+             1. Upon a normal response, the function is called unconditionally.
+             2. Upon failure to establish a WebSocket, the function is called to
+                transmit the resulting error response. *)
+          let forward_response response =
+            let%lwt response =
+              Helpers.suppress_body_for_head request response in
+            if Body_size_limit.exceeded request then begin
+              H1.Body.Reader.close request_body;
+              Message.set_header response "Connection" "close"
+            end;
+            Message.set_content_length_headers response;
 
-          (* let version =
-            match Dream.version_override response with
-            | None -> None
-            | Some (major, minor) -> Some Httpaf.Version.{major; minor}
-          in *)
-          let status =
-            to_httpaf_status (Message.status response) in
-          (* let reason =
-            Dream.reason_override response in *)
+            let headers =
+              H1.Headers.of_list (Message.all_headers response) in
 
-          let httpaf_response =
-            H1.Response.create ~headers status in
-          let body =
-            H1.Reqd.respond_with_streaming reqd httpaf_response in
+            (* let version =
+              match Dream.version_override response with
+              | None -> None
+              | Some (major, minor) -> Some Httpaf.Version.{major; minor}
+            in *)
+            let status =
+              to_httpaf_status (Message.status response) in
+            (* let reason =
+              Dream.reason_override response in *)
 
-          Adapt.forward_body response body;
+            let httpaf_response =
+              H1.Response.create ~headers status in
+            let body =
+              H1.Reqd.respond_with_streaming reqd httpaf_response in
 
+            Adapt.forward_body response body;
+
+            Lwt.return_unit
+          in
+
+          forward_response response
+        end
+        @@ fun exn ->
+          (* TODO LATER There was something in the fork changelogs about not
+             requiring report_exn. Is it relevant to this? *)
+          H1.Reqd.report_exn reqd exn;
           Lwt.return_unit
-        in
-
-        forward_response response
       end
-      @@ fun exn ->
-        (* TODO LATER There was something in the fork changelogs about not
-           requiring report_exn. Is it relevant to this? *)
-        H1.Reqd.report_exn reqd exn;
-        Lwt.return_unit
-    end
-    end
+    in
+
+    if Formats.headers_are_valid headers then
+      handle_request ()
+    else
+      reject_invalid_headers ()
   in
 
   httpaf_request_handler
