@@ -234,6 +234,42 @@ let%expect_test _ =
     200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
+(* Origin: not from an upstream suite; added for Dream. A quoted ETag
+   containing a comma, which RFC 9110 §8.8.3 allows and only a custom loader
+   can produce, alone and in a list. Then entity-tags that are not quoted
+   strings: Go's scanETag (in fs.go, at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/fs.go,
+   not in its tests) does not parse them, so they never match. *)
+let%expect_test _ =
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"x\", \"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "w/\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"foo" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/\"truc"];
+  [%expect {|
+    200  If-None-Match: "\"a,b\""
+    200  If-None-Match: "\"x\", \"a,b\""
+    200  If-None-Match: "\"a"
+    200  If-None-Match: "w/\"foo\""
+    200  If-None-Match: "foo"
+    304  If-None-Match: "foo"
+    200  If-None-Match: "W/"
+    200  If-None-Match: "W/\"truc" |}]
+  (* Expected: 304 for the first two and 200 for all the others, as in Go. The
+     list is split on every ',', so "\"a,b\"" never matches, and an unquoted
+     "foo" matches. *)
+
 
 (* Dream.from_filesystem, in a temporary directory. *)
 
