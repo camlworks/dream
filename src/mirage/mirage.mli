@@ -1371,7 +1371,7 @@ module Make
       let () =
         Dream.run
         @@ Dream.router [
-          Dream.get "/static/**" @@ Dream.static "www/static";
+          Dream.get "/static/**" @@ Dream.static ~loader "www/static";
         ]
     ]}
 
@@ -1535,7 +1535,7 @@ module Make
         let () =
           Dream.run
           @@ Dream.router {
-            Dream.get "/static/**" @@ Dream.static "www/static";
+            Dream.get "/static/**" @@ Dream.static ~loader "www/static";
           }
           @@ Dream.not_found
       ]}
@@ -1553,9 +1553,9 @@ module Make
         {!Dream.static}.
       - [path] is what was substituted for [**].
 
-      See example
+      [~loader] is required for Mirage. See example
       {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
-      [w-one-binary]} for a loader that serves files from memory.
+      [w-one-binary]} for one that serves files from memory.
 
       If the loader's response carries an [ETag:] or [Last-Modified:] header,
       {!Dream.static} performs conditional-request handling: a request with a
