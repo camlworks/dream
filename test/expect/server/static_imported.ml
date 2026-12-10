@@ -75,6 +75,7 @@ let%expect_test _ =
   conditional ~etag:(Some "W/\"foo\"") ["If-None-Match", "\"foo\""];
   conditional ["If-None-Match", "*"];
   conditional ["If-None-Match", "*, \"bar\""];
+  conditional ["If-None-Match", "\"bar\", *"];
   [%expect {|
     200
     304  If-None-Match: "\"foo\""
@@ -87,13 +88,16 @@ let%expect_test _ =
     304  If-None-Match: "\"foo\""
     304  If-None-Match: "\"foo\""
     304  If-None-Match: "*"
-    200  If-None-Match: "*, \"bar\"" |}]
+    200  If-None-Match: "*, \"bar\""
+    200  If-None-Match: "\"bar\", *" |}]
   (* Upstream (fresh): stale (200) without a precondition, on a mismatch, and
      without an ETag; "*" is ignored unless it is the only value, so
-     "*, \"bar\"" is stale. Go, by contrast, matches "*" anywhere. No action:
-     Dream agrees with fresh, and with RFC 9110 §13.1.2. Such a value is
-     neither "*" nor a list of entity-tags, so the condition is true (step 3)
-     and the full response is sent. *)
+     "*, \"bar\"" is stale. Go, by contrast, matches "*" anywhere: fs.go's
+     checkIfNoneMatch (L535-L563) answers 304 when a "*" appears anywhere in
+     the list, so "\"bar\", *" is a match there. No action: Dream agrees with
+     fresh, and with RFC 9110 §13.1.2. Such a value is neither "*" nor a list
+     of entity-tags, so the precondition is ignored and the full response is
+     sent. *)
 
 (* Origin: jshttp/fresh test/fresh.js, "when requested with Cache-Control:
    no-cache" (L172-L193). *)
