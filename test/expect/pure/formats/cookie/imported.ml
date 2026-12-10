@@ -61,10 +61,11 @@ let%expect_test _ =
     []
     ["k1"="\\"]
     |}]
-  (* Upstream (Go): "=v1" (empty name) and a value of a single backslash (not a
-     cookie-octet) are errors. Dream drops "=v1" too, as it drops any piece
-     with an empty name. No action on the backslash: the application receives
-     it as sent, and it cannot be read as another cookie. *)
+  (* Upstream (Go): "=v1" (empty name), "equal-not-found" (no '='), and a value
+     of a single backslash (not a cookie-octet) are errors. Dream drops "=v1"
+     and "equal-not-found" too, as it drops any piece with no name. No action
+     on the backslash: the application receives it as sent, and it cannot be
+     read as another cookie. *)
 
 (* Origin: jshttp/cookie parse-cookie.spec.ts, L15-L74 and L93. *)
 let%expect_test _ =
