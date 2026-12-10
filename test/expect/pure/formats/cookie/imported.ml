@@ -164,23 +164,28 @@ let%expect_test _ =
       Printf.printf "name+value=%i: Invalid_argument %S\n"
         name_and_value message
   in
-  let value = String.concat "" (List.init 1360 (fun _ -> "bar")) in
-  show_size ~path:"/" "foo" (value ^ "b");
-  show_size ~path:"/" "foo" (value ^ "ba");
+  let value length = String.make length 'b' in
+  (* Werkzeug's two sizes, with its default Path=/. Its values are
+     "bar" * 1360 ^ "b" and "bar" * 1360 ^ "ba"; only the lengths matter. *)
+  show_size ~path:"/" "foo" (value 4081);
+  show_size ~path:"/" "foo" (value 4082);
   (* RFC 10025 §5.6 limits name + value to 4096 octets, so 4096 is accepted
-     and 4097 is rejected. The serialized cookie is one byte longer because
-     of the "=". *)
-  show_size "a" (String.make 4095 'b');
-  show_size "a" (String.make 4096 'b');
+     and 4097 is rejected. Attributes are not part of that sum: Path adds
+     only to the serialized length and has its own 1024-octet limit. *)
+  show_size "a" (value 4095);
+  show_size ~path:"/" "a" (value 4095);
+  show_size "a" (value 4096);
   [%expect {|
     name+value=4084 serialized=4093: accepted
     name+value=4085 serialized=4094: accepted
     name+value=4096 serialized=4097: accepted
+    name+value=4096 serialized=4105: accepted
     name+value=4097: Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes" |}]
   (* Upstream (Werkzeug): the first serializes to 4093 bytes with its default
      "; Path=/"; the second to 4094 and triggers a "cookie is too large"
      warning. No action: user agents ignore a cookie whose name and value
      exceed 4096 octets, or an attribute value over 1024 octets (RFC 10025
      §5.6), so Dream.to_set_cookie raises Invalid_argument past those limits,
-     as the last two cases show. The whole Set-Cookie line may exceed 4096
-     octets, and user agents set their own count limits (§6.1). *)
+     as the 4097-octet case shows. The 4096-octet boundary cookie grows to
+     4105 bytes with Path=/, so the whole Set-Cookie line may exceed 4096
+     octets; user agents set their own count limits (§6.1). *)
