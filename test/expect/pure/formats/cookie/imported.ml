@@ -124,8 +124,8 @@ let%expect_test _ =
     ["a"="b"; "c,d"="e"]
     |}]
   (* Upstream (CPython): all rejected entirely. No action: these names are not
-     RFC 6265 tokens, but the application receives them as sent, and none can
-     be read as another cookie. *)
+     tokens (RFC 10025 §4.1.1), but the application receives them as sent, and
+     none can be read as another cookie. *)
 
 
 
