@@ -1681,7 +1681,8 @@ val static :
     requests. They ignore [Range:] and [If-Range:] and send the whole file:
     [200 OK], unless a precondition above gives [304 Not Modified]. A custom
     loader sees the request and may answer a range itself; its response is
-    passed through unchanged. *)
+    passed through unchanged, apart from the [Content-Type:] header that
+    {!Dream.static} adds when the loader left it out. *)
 
 val from_filesystem : string -> string -> handler
 (** [Dream.from_filesystem local_directory path request] responds with a file
