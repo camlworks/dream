@@ -168,6 +168,68 @@ let is_token_character = function
     true
   | _ -> false
 
+(* RFC 9110 §5.5 field-value. This allows SP, HTAB, visible ASCII and
+   obs-text, but rejects CR, LF, NUL and the other control characters. *)
+let is_header_value_character = function
+  | '\t' | '\x20' .. '\x7E' | '\x80' .. '\xFF' -> true
+  | _ -> false
+
+(* RFC 9110 §5.5 does not allow a field value to begin or end with
+   whitespace. *)
+let is_ows = function
+  | ' ' | '\t' -> true
+  | _ -> false
+
+let validate_header_name name =
+  if name = "" then
+    invalid_arg "Dream: empty header name";
+  if not (for_all is_token_character name) then
+    invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
+
+let validate_header_value value =
+  let length = String.length value in
+  if not (for_all is_header_value_character value)
+    || (length > 0 && (is_ows value.[0] || is_ows value.[length - 1]))
+  then
+    invalid_arg (Printf.sprintf "Dream: invalid header value %S" value)
+
+let validate_header name value =
+  validate_header_name name;
+  validate_header_value value
+
+let headers_are_valid headers =
+  try
+    List.iter (fun (name, value) -> validate_header name value) headers;
+    true
+  with Invalid_argument _ -> false
+
+(* HTTP/2 pseudo-headers have a leading colon, e.g. [:method]. They are not
+   regular header fields, but Dream still exposes the HTTP/2 header list, so
+   accept the pseudo-headers defined for requests. HTTP/2 requires their names
+   to be lowercase. *)
+let request_pseudo_header_names =
+  [":method"; ":scheme"; ":authority"; ":path"; ":protocol"]
+
+let validate_request_header_name name =
+  if String.length name > 0 && name.[0] = ':' then begin
+    if not (List.mem name request_pseudo_header_names) then
+      invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
+  end
+  else
+    validate_header_name name
+
+let validate_request_header name value =
+  validate_request_header_name name;
+  validate_header_value value
+
+let request_headers_are_valid headers =
+  try
+    List.iter
+      (fun (name, value) -> validate_request_header name value)
+      headers;
+    true
+  with Invalid_argument _ -> false
+
 (* RFC 10025 §4.1.1 cookie-octet. *)
 let is_cookie_octet = function
   | '\x21' | '\x23' .. '\x2B' | '\x2D' .. '\x3A' | '\x3C' .. '\x5B'
@@ -391,7 +453,10 @@ let from_form_urlencoded string =
   if string = "" then
     []
   else
-    string
+    (* [Uri.query_of_encoded] replaces '+' in place, which changes its argument
+       on OCaml >= 5.5 when the string has no '&' and no '=' (mirage/ocaml-uri
+       issue #185), so give it a copy. *)
+    Bytes.to_string (Bytes.of_string string)
     |> Uri.query_of_encoded
     |> List.map (fun (name, values) -> name, String.concat "," values)
 
@@ -426,23 +491,53 @@ let split_origin_form string =
   in
   path, query
 
+let is_digit = function
+  | '0' .. '9' -> true
+  | _ -> false
+
+(* The authority-form, "host:port" (RFC 9112 section 3.2.3): no '/', '?' or
+   '#', a non-empty host, and digits after the last ':', since an IPv6 literal
+   in brackets contains colons of its own. *)
+let is_authority_form string =
+  not (String.contains string '/') &&
+  not (String.contains string '?') &&
+  not (String.contains string '#') &&
+  match String.rindex_opt string ':' with
+  | None | Some 0 -> false
+  | Some i ->
+    let port = String.sub string (i + 1) (String.length string - i - 1) in
+    port <> "" && for_all is_digit port
+
 let split_target string =
-  (* Only origin-form targets (the common case) begin with '/', and they are the
-     only form affected by the leading-"//" bug (issue #248), so handle them
-     directly. Absolute-form (proxied requests, e.g. "http://host/path"),
-     authority-form, and asterisk-form legitimately carry an authority or are not
-     a path at all; defer those to [Uri.of_string], which parses the authority
-     correctly. *)
+  (* Origin-form targets (the common case) begin with '/', and they are the only
+     form affected by the leading-"//" bug (issue #248). Absolute-form and
+     asterisk-form go to [Uri.of_string]. The authority-form is checked first,
+     because Uri reads "host:port" as a scheme and a path. *)
   if String.length string > 0 && string.[0] = '/' then
     split_origin_form string
   else
-    let uri = Uri.of_string string in
-    let query =
-      match Uri.verbatim_query uri with
-      | Some query -> query
-      | None -> ""
-    in
-    Uri.path uri, query
+    (* The authority-form (RFC 9112 section 3.2.3), used only with CONNECT, is
+       "host:port" and has no path. [Uri.of_string] would read "host" as a
+       scheme and "port" as the path. *)
+    if is_authority_form string then
+      "", ""
+    else
+      let uri = Uri.of_string string in
+      let query =
+        match Uri.verbatim_query uri with
+        | Some query -> query
+        | None -> ""
+      in
+      (* In an absolute-form target such as "http://h", an empty path is
+         equivalent to "/" (RFC 9110 section 4.2.3). That section excepts the
+         target of an OPTIONS request, which this function cannot see, so
+         "OPTIONS http://h", a server-wide OPTIONS, also gets "/". *)
+      let path =
+        match Uri.path uri, Uri.host uri with
+        | "", Some _ -> "/"
+        | path, _ -> path
+      in
+      path, query
 
 let from_path =
   (* Not tail-recursive. *)

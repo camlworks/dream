@@ -427,7 +427,8 @@ val response :
     string -> response
 (** Creates a new {!type-response} with the given string as body. [~code] and
     [~status] are two ways to specify the {!type-status} code, which is [200 OK]
-    by default. The headers are empty by default.
+    by default. The headers are empty by default. Raises [Invalid_argument] if a
+    header name or value in [~headers] is invalid; see {!Dream.add_header}.
 
     Note that browsers may interpret lack of a [Content-Type:] header as if its
     value were [application/octet-stream] or [text/html; charset=us-ascii],
@@ -517,14 +518,21 @@ val has_header : 'a message -> string -> bool
 
 val add_header : 'a message -> string -> string -> unit
 (** Appends a header with the given name and value. Does not remove any existing
-    headers with the same name. *)
+    headers with the same name.
+
+    Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
+    [value] contains [CR], [LF], [NUL], or another control character besides
+    horizontal tab, or begins or ends with whitespace. *)
 (* TODO Does this fit on one line in the docs now? *)
 
 val drop_header : 'a message -> string -> unit
 (** Removes all headers with the given name. *)
 
 val set_header : 'a message -> string -> string -> unit
-(** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}. *)
+(** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}.
+
+    Raises [Invalid_argument] under the same conditions as {!Dream.add_header};
+    the existing header is left unchanged in that case. *)
 
 
 
@@ -1523,7 +1531,13 @@ fun _ -> Dream.empty `Not_Found
 (* :((( *)
 val param : request -> string -> string
 (** Retrieves the path parameter. If it is missing, {!Dream.param} raises an
-    exception — the program is buggy. *)
+    exception — the program is buggy.
+
+    A parameter name may appear only once in a route pattern: {!Dream.get} and
+    the other route functions raise [Failure] for a pattern such as
+    ["/a/:x/b/:x"]. A route under {!Dream.scope} may bind a parameter of the
+    scope's prefix again, and {!Dream.param} then returns the value bound by
+    the route. *)
 
 val scope : string -> middleware list -> route list -> route
 (** Groups routes under a common path prefix and middlewares. Middlewares are
@@ -1654,8 +1668,10 @@ val static :
     [304 Not Modified] and no body. [If-None-Match:] is compared weakly and
     takes precedence over [If-Modified-Since:], per
     {{:https://www.rfc-editor.org/rfc/rfc9110#section-13.1} RFC 9110 §13.1}. A
-    date that does not parse is ignored. A custom loader can opt into the same
-    handling simply by setting those headers.
+    date that does not parse is ignored. Entity-tags are quoted strings, which
+    may contain commas; an [If-None-Match:] that is not a list of them matches
+    nothing. A custom loader can opt into the same handling simply by setting
+    those headers.
 
     {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get [404
     Not Found]. The loader runs for both. For [`HEAD], its response body is
@@ -2514,7 +2530,19 @@ val to_set_cookie :
     See {!set_cookie}. *)
 
 val split_target : string -> string * string
-(** Splits a request target into a path and a query string. *)
+(** Splits a request target into a path and a query string.
+
+    An absolute-form target with an empty path, such as ["http://h"], has the
+    path ["/"], because an empty path is equivalent to an absolute path of
+    ["/"] ({{:https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3} RFC 9110
+    §4.2.3}). That section excepts the target of a server-wide OPTIONS request,
+    but this function does not receive the method, so it returns ["/"] for that
+    case as well.
+
+    An authority-form target, such as ["www.example.com:80"], which is used only
+    with CONNECT requests, has no path
+    ({{:https://www.rfc-editor.org/rfc/rfc9112#section-3.2.3} RFC 9112 §3.2.3}),
+    so the path is [""]. *)
 
 val from_path : string -> string list
 (** Splits the string into components on [/] and percent-decodes each component.
@@ -2657,7 +2685,8 @@ val request :
     string -> request
 (** [Dream.request body] creates a fresh request with the given body for
     testing. The optional arguments set the corresponding {{!requests} request
-    fields}. *)
+    fields}. Raises [Invalid_argument] if a header name or value in [~headers]
+    is invalid; see {!Dream.add_header}. *)
 
 val test : ?prefix:string -> handler -> (request -> response)
 (** [Dream.test handler] runs a handler the same way the HTTP server

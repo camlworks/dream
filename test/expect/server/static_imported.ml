@@ -68,7 +68,7 @@ let%expect_test _ =
   conditional [];
   conditional ["If-None-Match", "\"foo\""];
   conditional ~etag:(Some "\"bar\"") ["If-None-Match", "\"foo\""];
-  conditional ["If-None-Match", " \"bar\" , \"foo\""];
+  conditional ["If-None-Match", "\"bar\" , \"foo\""];
   conditional ["If-None-Match", "\"bar\",\t\"foo\""];
   conditional ~etag:None ~last_modified:None ["If-None-Match", "\"foo\""];
   conditional ~etag:(Some "W/\"foo\"") ["If-None-Match", "W/\"foo\""];
@@ -81,7 +81,7 @@ let%expect_test _ =
     200
     304  If-None-Match: "\"foo\""
     200  If-None-Match: "\"foo\""
-    304  If-None-Match: " \"bar\" , \"foo\""
+    304  If-None-Match: "\"bar\" , \"foo\""
     304  If-None-Match: "\"bar\",\t\"foo\""
     200  If-None-Match: "\"foo\""
     304  If-None-Match: "W/\"foo\""
@@ -100,15 +100,15 @@ let%expect_test _ =
 (* Origin: jshttp/fresh test/fresh.js, "when requested with Cache-Control:
    no-cache" (L172-L193). *)
 let%expect_test _ =
-  conditional ["Cache-Control", " no-cache"];
-  conditional ["Cache-Control", " no-cache"; "If-None-Match", "\"foo\""];
+  conditional ["Cache-Control", "no-cache"];
+  conditional ["Cache-Control", "no-cache"; "If-None-Match", "\"foo\""];
   conditional ~etag:None ~last_modified:lm0
-    ["Cache-Control", " no-cache";
+    ["Cache-Control", "no-cache";
      "If-Modified-Since", "Sat, 01 Jan 2000 01:00:00 GMT"];
   [%expect {|
-    200  Cache-Control: " no-cache"
-    304  Cache-Control: " no-cache", If-None-Match: "\"foo\""
-    304  Cache-Control: " no-cache", If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT" |}]
+    200  Cache-Control: "no-cache"
+    304  Cache-Control: "no-cache", If-None-Match: "\"foo\""
+    304  Cache-Control: "no-cache", If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT" |}]
   (* Upstream (fresh): all stale (200). Go, Starlette and actix ignore the
      directive. No action: Dream sides with the majority; no-cache in a
      request addresses caches (RFC 9111 §5.2.1.4), not the origin server. *)

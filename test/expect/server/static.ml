@@ -216,23 +216,86 @@ let%expect_test _ =
     304  If-Modified-Since: "Saturday, 01-Jan-00 00:00:01 GMT" |}]
 
 (* Origin: not from an upstream suite; added for Dream. An If-None-Match with
-   no entity-tags (empty, blank, or only a comma), and an If-None-Match with no
-   ETag in the response, each with a matching If-Modified-Since.
-   If-None-Match takes precedence. *)
+   no entity-tags (empty or only a comma), and an If-None-Match with no ETag in
+   the response, each with a matching If-Modified-Since. If-None-Match takes
+   precedence. *)
 let%expect_test _ =
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", ""; "If-Modified-Since", lm0];
-  conditional ~etag:"\"foo\"" ~last_modified:lm0
-    ["If-None-Match", " "; "If-Modified-Since", lm0];
   conditional ~etag:"\"foo\"" ~last_modified:lm0
     ["If-None-Match", ","; "If-Modified-Since", lm0];
   conditional ~last_modified:lm0
     ["If-None-Match", "\"foo\""; "If-Modified-Since", lm0];
   [%expect {|
     200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    200  If-None-Match: " ", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: ",", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     200  If-None-Match: "\"foo\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
+(* Origin: not from an upstream suite; added for Dream. A quoted ETag
+   containing a comma, which RFC 9110 §8.8.3 allows and only a custom loader
+   can produce, alone and in a list. Then entity-tags that are not quoted
+   strings: Go's scanETag (in fs.go, at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/fs.go,
+   not in its tests) does not parse them, so they never match. *)
+let%expect_test _ =
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"x\", \"a,b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "w/\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"foo" ~last_modified:lm0
+    ["If-None-Match", "foo"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/\"truc"];
+  [%expect {|
+    304  If-None-Match: "\"a,b\""
+    304  If-None-Match: "\"x\", \"a,b\""
+    200  If-None-Match: "\"a"
+    200  If-None-Match: "w/\"foo\""
+    200  If-None-Match: "foo"
+    200  If-None-Match: "foo"
+    200  If-None-Match: "W/"
+    200  If-None-Match: "W/\"truc" |}]
+  (* Go gives the same results. *)
+
+(* A comma is mandatory between entity-tags: whitespace alone does not
+   separate them, so the list is malformed and matches nothing (RFC 9110
+   §5.6.1). OWS is allowed around the comma, [W/] is ignored by weak
+   comparison, and the characters inside an opaque tag must be [etagc], so a
+   space or tab does not belong there. *)
+let%expect_test _ =
+  conditional ~etag:"\"a\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\" \"b\""];
+  conditional ~etag:"\"b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\" \"b\""];
+  conditional ~etag:"\"a\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\"\t\"b\""];
+  conditional ~etag:"\"a,b\"" ~last_modified:lm0
+    ["If-None-Match", "\"x\" , \"a,b\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "W/\"foo\""];
+  conditional ~etag:"W/\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "\"foo\""];
+  conditional ~etag:"\"a b\"" ~last_modified:lm0
+    ["If-None-Match", "\"a b\""];
+  conditional ~etag:"\"a\tb\"" ~last_modified:lm0
+    ["If-None-Match", "\"a\tb\""];
+  [%expect {|
+    200  If-None-Match: "\"a\" \"b\""
+    200  If-None-Match: "\"a\" \"b\""
+    200  If-None-Match: "\"a\"\t\"b\""
+    304  If-None-Match: "\"x\" , \"a,b\""
+    304  If-None-Match: "W/\"foo\""
+    304  If-None-Match: "\"foo\""
+    200  If-None-Match: "\"a b\""
+    200  If-None-Match: "\"a\tb\"" |}]
 
 
 (* Dream.from_filesystem, in a temporary directory. *)
