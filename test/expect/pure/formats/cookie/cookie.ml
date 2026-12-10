@@ -430,3 +430,7 @@ let%expect_test _ =
   [%expect {|
     ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
     ["spam"="ham"; "duck"="mallard"] |}]
+  (* Upstream (Werkzeug): "oops" is a cookie named "oops" with an empty value.
+     No action: under RFC 10025 (§5.6, §5.8.3), a user agent sends a piece
+     without '=' for a nameless cookie whose value is "oops". Dream drops it,
+     as it drops every nameless cookie (see Dream.from_cookie). *)

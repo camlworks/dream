@@ -1334,44 +1334,28 @@ module Make
   val router : route list -> handler
   (** Creates a router. If none of the routes match the request, the router
     returns {!Dream.not_found}. Route components starting with [:] are
-    parameters, which can be retrieved with {!Dream.param}. See example
+    parameters, which can be retrieved with {!Dream.param}. Parameters are
+    always whole components (i.e. ["/user_:name/"] is treated as a literal).
+    See example
     {{:https://github.com/camlworks/dream/tree/master/example/3-router#folders-and-files}
     [3-router]} \[{{:http://dream.as/3-router} playground}\].
-
-    A [`HEAD] request for which no {!Dream.head} route matches is routed like
-    the corresponding [`GET] request. The handler still sees [`HEAD], and the
-    response body is discarded before it is sent, as required by
-    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
-
-    An explicit {!Dream.head} route takes precedence wherever it appears in the
-    route list. Otherwise, a [`HEAD] request goes to the same route as a [`GET]
-    request would: for example, an earlier {!Dream.get} route takes precedence
-    over a later {!Dream.any} route that also matches.
-
-    If the [GET] response has a [Content-Length] header, or its body is already
-    available, the [HEAD] response preserves or derives the same
-    [Content-Length]. A streamed body of unknown length instead uses
-    [Transfer-Encoding: chunked]. The stream is closed, so the next
-    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
-    expected and not logged as an error.
 
     {[
       let () =
         Dream.run
         @@ Dream.router [
           Dream.get "/echo/:word" @@ fun request ->
-            Dream.html (Dream.param "word" request);
+            Dream.html (Dream.param request "word");
         ]
     ]}
 
-    {!Dream.scope} is the main form of site composition. However, Dream also
-    supports full subsites with [**]:
+    Dream also supports full subsites with [**]:
 
     {[
       let () =
         Dream.run
         @@ Dream.router [
-          Dream.get "/static/**" @@ Dream.static "www/static";
+          Dream.get "/static/**" @@ Dream.static ~loader "www/static";
         ]
     ]}
 
@@ -1379,13 +1363,41 @@ module Make
     next handler only sees the part of the path which matches the [**]. This
     prefix is stored in the request and can be retrieved using
     {!Dream.prefix}. It is mainly useful for “mounting” {!Dream.static} as a
-    subsite.
+    subsite. A route ending in [**] matches the remaining path, including the
+    empty remainder: ["/src/**"] matches ["/src/"] but not ["/src"].
 
-    It can also be used as an escape hatch to convert a handler, which may
-    include its own router, into a subsite. However, it is better to compose
-    sites with routes and {!Dream.scope} rather than opaque handlers and [**],
-    because, in the future, it may be possible to query routes for site
-    structure metadata. *)
+    {!Dream.scope} is the main form of site composition. [**] can also be
+    used as an escape hatch to convert a handler, which may include its own
+    router, into a subsite. However, it is better to compose sites with
+    routes and {!Dream.scope} rather than opaque handlers and [**], because,
+    in the future, it may be possible to query routes for site structure
+    metadata.
+
+    Route paths are matched against the decoded request path. In route
+    literals, write decoded characters such as ["/photos/södermalm/"], not the
+    percent-encoded wire form such as ["/photos/s%C3%B6dermalm/"]. The original
+    target, returned by {!Dream.target} and printed by the logger, remains
+    percent-encoded so it can be recorded without interpreting arbitrary client
+    input.
+
+    Matching is case-sensitive and trailing-slash strict. A path that would
+    match only if case or a trailing slash were ignored gets [404 Not Found].
+    The router itself does not redirect; use {!Dream.trailing_slash} for that.
+
+    Routes are tried in the order given, and the first match handles the
+    request, even if a later route is more specific. For [`HEAD], explicit
+    {!Dream.head} routes are tried first; if none matches, the request is
+    routed like the corresponding [`GET] request. The handler still sees
+    [`HEAD], and the response body is discarded before it is sent, as
+    required by
+    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
+
+    If the [GET] response has a [Content-Length] header, or its body is already
+    available, the [HEAD] response preserves or derives the same
+    [Content-Length]. A streamed body of unknown length instead uses
+    [Transfer-Encoding: chunked]. The stream is closed, so the next
+    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
+    expected and not logged as an error. *)
 
   val get : string -> handler -> route
   (** Forwards [`GET] requests for the given path to the handler.
@@ -1525,7 +1537,7 @@ module Make
         let () =
           Dream.run
           @@ Dream.router {
-            Dream.get "/static/**" @@ Dream.static "www/static";
+            Dream.get "/static/**" @@ Dream.static ~loader "www/static";
           }
           @@ Dream.not_found
       ]}
@@ -1543,9 +1555,9 @@ module Make
         {!Dream.static}.
       - [path] is what was substituted for [**].
 
-      The default loader is {!Dream.from_filesystem}. See example
+      [~loader] is required for Mirage. See example
       {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
-      [w-one-binary]} for a loader that serves files from memory instead.
+      [w-one-binary]} for one that serves files from memory.
 
       If the loader's response carries an [ETag:] or [Last-Modified:] header,
       {!Dream.static} performs conditional-request handling: a request with a
@@ -1561,7 +1573,13 @@ module Make
 
       {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
       [404 Not Found]. The loader runs for both. For [`HEAD], its response body
-      is discarded. *)
+      is discarded.
+
+      {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
+      ignores them gets the whole file sent: [200 OK], or [304 Not Modified]
+      as above. A loader may answer a range itself; its response is passed
+      through unchanged, apart from the [Content-Type:] header that
+      {!Dream.static} adds when the loader left it out. *)
 
   val mime_lookup : string -> (string * string) list
   (** Returns a [Content-Type:] header based on the given filename. This is mostly
