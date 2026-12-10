@@ -153,17 +153,33 @@ let%expect_test _ =
 
 (* Origin: Werkzeug test_http.py, test_cookie_maxsize (L473). *)
 let%expect_test _ =
+  let show_size ?path name value =
+    let name_and_value = String.length name + String.length value in
+    match Dream.to_set_cookie ?path name value with
+    | cookie ->
+      Printf.printf "name+value=%i serialized=%i: accepted\n"
+        name_and_value (String.length cookie)
+    | exception Invalid_argument message ->
+      Printf.printf "name+value=%i: Invalid_argument %S\n"
+        name_and_value message
+  in
   let value = String.concat "" (List.init 1360 (fun _ -> "bar")) in
-  Printf.printf "%i\n" (String.length (Dream.to_set_cookie "foo" (value ^ "b")));
-  Printf.printf "%i\n"
-    (String.length (Dream.to_set_cookie "foo" (value ^ "ba")));
+  show_size ~path:"/" "foo" (value ^ "b");
+  show_size ~path:"/" "foo" (value ^ "ba");
+  (* RFC 10025 §5.6 limits name + value to 4096 octets, so 4096 is accepted
+     and 4097 is rejected. The serialized cookie is one byte longer because
+     of the "=". *)
+  show_size "a" (String.make 4095 'b');
+  show_size "a" (String.make 4096 'b');
   [%expect {|
-    4085
-    4086 |}]
-  (* Upstream (Werkzeug): the first is 4093 bytes long with its default
-     "; Path=/"; the second triggers a "cookie is too large" warning. No
-     action: user agents ignore a cookie whose name and value exceed 4096
-     octets, or an attribute value over 1024 octets (RFC 10025 §5.6), so
-     Dream.to_set_cookie raises Invalid_argument past those limits, and the
-     whole Set-Cookie line may exceed 4096 octets. User agents set their own
-     count limits (§6.1). *)
+    name+value=4084 serialized=4093: accepted
+    name+value=4085 serialized=4094: accepted
+    name+value=4096 serialized=4097: accepted
+    name+value=4097: Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes" |}]
+  (* Upstream (Werkzeug): the first serializes to 4093 bytes with its default
+     "; Path=/"; the second to 4094 and triggers a "cookie is too large"
+     warning. No action: user agents ignore a cookie whose name and value
+     exceed 4096 octets, or an attribute value over 1024 octets (RFC 10025
+     §5.6), so Dream.to_set_cookie raises Invalid_argument past those limits,
+     as the last two cases show. The whole Set-Cookie line may exceed 4096
+     octets, and user agents set their own count limits (§6.1). *)
