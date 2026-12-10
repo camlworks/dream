@@ -1488,8 +1488,8 @@ val router : route list -> handler
     route only by case or by a trailing slash gets [404 Not Found], not a
     redirect. A parameter is a whole path component: there are no parameters
     within a component, such as ["/user_:name"]. A route ending in [**]
-    matches any rest, including an empty one: ["/src/**"] matches ["/src/"],
-    leaving the rest ["/"] to the next handler, but does not match ["/src"].
+    matches any rest, including an empty one: ["/src/**"] matches ["/src/"]
+    (leaving [""] to the handler), but does not match ["/src"].
 
     Note: routes that end with [/] and routes that don't end with [/] are
     {{:https://github.com/camlworks/dream/issues/244#issuecomment-1511624682}

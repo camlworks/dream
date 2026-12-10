@@ -1394,8 +1394,8 @@ module Make
     route only by case or by a trailing slash gets [404 Not Found], not a
     redirect. A parameter is a whole path component: there are no parameters
     within a component, such as ["/user_:name"]. A route ending in [**]
-    matches any rest, including an empty one: ["/src/**"] matches ["/src/"],
-    leaving the rest ["/"] to the next handler, but does not match ["/src"]. *)
+    matches any rest, including an empty one: ["/src/**"] matches ["/src/"]
+    (leaving [""] to the handler), but does not match ["/src"]. *)
 
   val get : string -> handler -> route
   (** Forwards [`GET] requests for the given path to the handler.
