@@ -39,7 +39,7 @@ let validator_loader headers _local_root _path _request =
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ?(method_ = `GET) ?(etag = Some "\"foo\"")
+let conditional ?(etag = Some "\"foo\"")
     ?(last_modified = Some last_modified) headers =
   let validators =
     (match etag with None -> [] | Some e -> ["ETag", e]) @
@@ -52,15 +52,13 @@ let conditional ?(method_ = `GET) ?(etag = Some "\"foo\"")
     ]
   in
   let response =
-    Dream.test app (Dream.request ~method_ ~headers ~target:"/static/x" "") in
+    Dream.test app (Dream.request ~headers ~target:"/static/x" "") in
   let shown =
     headers
     |> List.map (fun (name, value) -> Printf.sprintf "%s: %S" name value)
     |> String.concat ", "
   in
   Printf.printf "%i  %s\n" (status response) shown
-
-let lm0 = Some "Sat, 01 Jan 2000 00:00:00 GMT"
 
 (* Origin: jshttp/fresh test/fresh.js, "when requested with If-None-Match"
    (L6-L93). The response's ETag is "foo" unless stated otherwise. *)
@@ -102,7 +100,7 @@ let%expect_test _ =
 let%expect_test _ =
   conditional ["Cache-Control", "no-cache"];
   conditional ["Cache-Control", "no-cache"; "If-None-Match", "\"foo\""];
-  conditional ~etag:None ~last_modified:lm0
+  conditional ~etag:None ~last_modified:(Some last_modified)
     ["Cache-Control", "no-cache";
      "If-Modified-Since", "Sat, 01 Jan 2000 01:00:00 GMT"];
   [%expect {|
