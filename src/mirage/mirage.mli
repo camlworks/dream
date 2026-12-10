@@ -1334,38 +1334,22 @@ module Make
   val router : route list -> handler
   (** Creates a router. If none of the routes match the request, the router
     returns {!Dream.not_found}. Route components starting with [:] are
-    parameters, which can be retrieved with {!Dream.param}. See example
+    parameters, which can be retrieved with {!Dream.param}. Parameters are
+    always whole components (i.e. ["/user_:name/"] is treated as a literal).
+    See example
     {{:https://github.com/camlworks/dream/tree/master/example/3-router#folders-and-files}
     [3-router]} \[{{:http://dream.as/3-router} playground}\].
-
-    A [`HEAD] request for which no {!Dream.head} route matches is routed like
-    the corresponding [`GET] request. The handler still sees [`HEAD], and the
-    response body is discarded before it is sent, as required by
-    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
-
-    An explicit {!Dream.head} route takes precedence wherever it appears in the
-    route list. Otherwise, a [`HEAD] request goes to the same route as a [`GET]
-    request would: for example, an earlier {!Dream.get} route takes precedence
-    over a later {!Dream.any} route that also matches.
-
-    If the [GET] response has a [Content-Length] header, or its body is already
-    available, the [HEAD] response preserves or derives the same
-    [Content-Length]. A streamed body of unknown length instead uses
-    [Transfer-Encoding: chunked]. The stream is closed, so the next
-    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
-    expected and not logged as an error.
 
     {[
       let () =
         Dream.run
         @@ Dream.router [
           Dream.get "/echo/:word" @@ fun request ->
-            Dream.html (Dream.param "word" request);
+            Dream.html (Dream.param request "word");
         ]
     ]}
 
-    {!Dream.scope} is the main form of site composition. However, Dream also
-    supports full subsites with [**]:
+    Dream also supports full subsites with [**]:
 
     {[
       let () =
@@ -1379,23 +1363,41 @@ module Make
     next handler only sees the part of the path which matches the [**]. This
     prefix is stored in the request and can be retrieved using
     {!Dream.prefix}. It is mainly useful for “mounting” {!Dream.static} as a
-    subsite.
+    subsite. A route ending in [**] matches the remaining path, including the
+    empty remainder: ["/src/**"] matches ["/src/"] but not ["/src"].
 
-    It can also be used as an escape hatch to convert a handler, which may
-    include its own router, into a subsite. However, it is better to compose
-    sites with routes and {!Dream.scope} rather than opaque handlers and [**],
-    because, in the future, it may be possible to query routes for site
-    structure metadata.
+    {!Dream.scope} is the main form of site composition. [**] can also be
+    used as an escape hatch to convert a handler, which may include its own
+    router, into a subsite. However, it is better to compose sites with
+    routes and {!Dream.scope} rather than opaque handlers and [**], because,
+    in the future, it may be possible to query routes for site structure
+    metadata.
 
-    Routes are tried in the order given, and the first one that matches
-    handles the request, even if a later route is more specific. The one
-    exception is [`HEAD]: a matching {!Dream.head} route is preferred, as
-    described above. Matching is case-sensitive, and a path that matches no
-    route only by case or by a trailing slash gets [404 Not Found], not a
-    redirect. A parameter is a whole path component: there are no parameters
-    within a component, such as ["/user_:name"]. A route ending in [**]
-    matches any rest, including an empty one: ["/src/**"] matches ["/src/"]
-    (leaving [""] to the handler), but does not match ["/src"]. *)
+    Route paths are matched against the decoded request path. In route
+    literals, write decoded characters such as ["/photos/södermalm/"], not the
+    percent-encoded wire form such as ["/photos/s%C3%B6dermalm/"]. The original
+    target, returned by {!Dream.target} and printed by the logger, remains
+    percent-encoded so it can be recorded without interpreting arbitrary client
+    input.
+
+    Matching is case-sensitive and trailing-slash strict. A path that would
+    match only if case or a trailing slash were ignored gets [404 Not Found].
+    The router itself does not redirect; use {!Dream.trailing_slash} for that.
+
+    Routes are tried in the order given, and the first match handles the
+    request, even if a later route is more specific. For [`HEAD], explicit
+    {!Dream.head} routes are tried first; if none matches, the request is
+    routed like the corresponding [`GET] request. The handler still sees
+    [`HEAD], and the response body is discarded before it is sent, as
+    required by
+    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
+
+    If the [GET] response has a [Content-Length] header, or its body is already
+    available, the [HEAD] response preserves or derives the same
+    [Content-Length]. A streamed body of unknown length instead uses
+    [Transfer-Encoding: chunked]. The stream is closed, so the next
+    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
+    expected and not logged as an error. *)
 
   val get : string -> handler -> route
   (** Forwards [`GET] requests for the given path to the handler.
