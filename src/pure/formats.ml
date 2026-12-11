@@ -461,10 +461,11 @@ let from_form_urlencoded string =
   if pieces = [] then
     []
   else
-    (* Joining the pieces gives [Uri.query_of_encoded] a new string. It
-       replaces '+' in place, which would change its argument on OCaml >= 5.5
-       when the string has no '&' and no '=' (mirage/ocaml-uri issue #185). *)
-    String.concat "&" pieces
+    (* [Uri.query_of_encoded] replaces '+' in place, which changes its argument
+       on OCaml >= 5.5 when the string has no '&' and no '=' (mirage/ocaml-uri
+       issue #185), so give it a copy. On OCaml >= 5.5, [String.concat] returns
+       a single piece itself, so joining is not enough. *)
+    Bytes.to_string (Bytes.of_string (String.concat "&" pieces))
     |> Uri.query_of_encoded
     |> List.map (fun (name, values) -> name, String.concat "," values)
 
