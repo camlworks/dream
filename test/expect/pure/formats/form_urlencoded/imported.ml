@@ -16,6 +16,10 @@
    - WHATWG web-platform-tests, url/urlencoded-parser.any.js and
      url/urlsearchparams-stringifier.any.js (BSD-3-Clause)
      https://github.com/web-platform-tests/wpt/tree/c93bdbe1676032a83981d207390b4f6ceeb88a03/url
+   - CPython, Lib/test/test_urlparse.py, parse_qsl_test_cases (PSF-2.0)
+     https://github.com/python/cpython/blob/59829477e0b03008c23e6901d655a1e9b0bb2c62/Lib/test/test_urlparse.py
+   - Node.js, test/parallel/test-querystring.js, qsTestCases (MIT)
+     https://github.com/nodejs/node/blob/5440ac1f66a0986e08519ace929634cfff2a1e82/test/parallel/test-querystring.js
    - Go net/url, src/net/url/url_test.go, parseTests and queryEscapeTests
      (BSD-3-Clause)
      https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/url/url_test.go *)
@@ -31,6 +35,10 @@ let decode string =
 
 let encode pairs =
   Printf.printf "%S\n" (Dream.to_form_urlencoded pairs)
+
+let round_trip string =
+  Printf.printf "%-24S -> %S\n"
+    string (Dream.to_form_urlencoded (Dream.from_form_urlencoded string))
 
 (* Origin: WPT url/urlencoded-parser.any.js, L2-L11. WHATWG decodes to UTF-16
    and replaces invalid UTF-8 with U+FFFD; Dream works on bytes and keeps
@@ -100,6 +108,95 @@ let%expect_test _ =
     ";a=1&b=2"               -> [";a"="1"; "b"="2"]
     "a=1&b=2;"               -> ["a"="1"; "b"="2;"] |}]
 
+(* Origin: WPT url/urlencoded-parser.any.js, L17-L19 and L23-L24: empty pieces
+   between '&' separators. *)
+let%expect_test _ =
+  decode "&";
+  decode "&a";
+  decode "a&";
+  decode "a=b&c=d&";
+  decode "&&&a=b&&&&c=d&";
+  [%expect {|
+    "&"                      -> [""=""; ""=""]
+    "&a"                     -> [""=""; "a"=""]
+    "a&"                     -> ["a"=""; ""=""]
+    "a=b&c=d&"               -> ["a"="b"; "c"="d"; ""=""]
+    "&&&a=b&&&&c=d&"         -> [""=""; ""=""; ""=""; "a"="b"; ""=""; ""=""; ""=""; "c"="d"; ""=""] |}]
+  (* Upstream (WHATWG): empty pieces are skipped: [], [a=""], [a=""],
+     [a=b; c=d] and [a=b; c=d]. *)
+
+(* Origin: CPython test_urlparse.py, parse_qsl_test_cases, L18-L32. *)
+let%expect_test _ =
+  decode "";
+  decode "&";
+  decode "&&";
+  decode "=";
+  decode "=a";
+  decode "a";
+  decode "a=";
+  decode "a=b=c";
+  decode "a%3Db=c";
+  decode "a=b&c=d";
+  decode "a=b%26c=d";
+  decode "&a=b";
+  decode "a=a+b&b=b+c";
+  decode "a=1&a=2";
+  [%expect {|
+    ""                       -> []
+    "&"                      -> [""=""; ""=""]
+    "&&"                     -> [""=""; ""=""; ""=""]
+    "="                      -> [""=""]
+    "=a"                     -> [""="a"]
+    "a"                      -> ["a"=""]
+    "a="                     -> ["a"=""]
+    "a=b=c"                  -> ["a"="b=c"]
+    "a%3Db=c"                -> ["a=b"="c"]
+    "a=b&c=d"                -> ["a"="b"; "c"="d"]
+    "a=b%26c=d"              -> ["a"="b&c=d"]
+    "&a=b"                   -> [""=""; "a"="b"]
+    "a=a+b&b=b+c"            -> ["a"="a b"; "b"="b c"]
+    "a=1&a=2"                -> ["a"="1"; "a"="2"] |}]
+  (* Upstream (CPython): "&" and "&&" give [], and "&a=b" gives [a=b]. *)
+
+(* Origin: Node test-querystring.js, qsTestCases (L80-L108): the cases with
+   empty pieces between '&' separators. *)
+let%expect_test _ =
+  decode "&&foo=bar&&";
+  decode "&";
+  decode "&&&&";
+  decode "&=&";
+  decode "&=&=";
+  decode "+&";
+  decode "+=&";
+  decode "a&&b";
+  decode "a=a&&b=b";
+  decode "&a";
+  decode "&=";
+  decode "a&a&";
+  decode "a+&";
+  decode "=a+&";
+  decode "%20+&";
+  decode "=%20+&";
+  [%expect {|
+    "&&foo=bar&&"            -> [""=""; ""=""; "foo"="bar"; ""=""; ""=""]
+    "&"                      -> [""=""; ""=""]
+    "&&&&"                   -> [""=""; ""=""; ""=""; ""=""; ""=""]
+    "&=&"                    -> [""=""; ""=""; ""=""]
+    "&=&="                   -> [""=""; ""=""; ""=""]
+    "+&"                     -> [" "=""; ""=""]
+    "+=&"                    -> [" "=""; ""=""]
+    "a&&b"                   -> ["a"=""; ""=""; "b"=""]
+    "a=a&&b=b"               -> ["a"="a"; ""=""; "b"="b"]
+    "&a"                     -> [""=""; "a"=""]
+    "&="                     -> [""=""; ""=""]
+    "a&a&"                   -> ["a"=""; "a"=""; ""=""]
+    "a+&"                    -> ["a "=""; ""=""]
+    "=a+&"                   -> [""="a "; ""=""]
+    "%20+&"                  -> ["  "=""; ""=""]
+    "=%20+&"                 -> [""="  "; ""=""] |}]
+  (* Upstream (Node): empty pieces are skipped, so "&" and "&&&&" give {},
+     "&=&" gives {"": ""}, and "&=&=" gives {"": ["", ""]}. *)
+
 (* Origin: WPT url/urlsearchparams-stringifier.any.js, L3-L101. WHATWG
    encodes space as '+'. *)
 let%expect_test _ =
@@ -147,6 +244,26 @@ let%expect_test _ =
   (* Upstream (WHATWG): "a=b+c", "a+b=c", and "b=%3D". No action: decoders
      read %20 and '+' alike, and a raw '=' in a value is unambiguous, since a
      pair is split at its first '='. *)
+
+(* Origin: WPT url/urlsearchparams-stringifier.any.js, "URLSearchParams.toString"
+   (L104-L122): parse, then serialize. *)
+let%expect_test _ =
+  round_trip "a=b&c=d&&e&&";
+  round_trip "a = b &a=b&c=d%20";
+  round_trip "a=&a=b";
+  round_trip "b=%2sf%2a";
+  round_trip "b=%2%2af%2a";
+  round_trip "b=%%2a";
+  [%expect {|
+    "a=b&c=d&&e&&"           -> "a=b&c=d&=&e=&=&="
+    "a = b &a=b&c=d%20"      -> "a%20=%20b%20&a=b&c=d%20"
+    "a=&a=b"                 -> "a=&a=b"
+    "b=%2sf%2a"              -> "b=%252sf*"
+    "b=%2%2af%2a"            -> "b=%252*f*"
+    "b=%%2a"                 -> "b=%25*" |}]
+  (* Upstream (WHATWG): "a=b&c=d&e=" and "a+=+b+&a=b&c=d+". The extra pairs
+     in the first come from empty pieces. %20 in place of '+' needs no action:
+     decoders read both alike. *)
 
 (* Origin: Go net/url url_test.go, queryEscapeTests (L1095), each string used
    as a value, and encodeQueryTests (L1206). *)
