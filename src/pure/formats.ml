@@ -33,10 +33,6 @@ let from_base64url string =
    ("keebler=E=mc2"). A piece with no '=', or with an empty name, is not a
    named cookie and is dropped. The pairs are returned in their original
    order. *)
-(* Open question (test/expect/pure/formats/cookie/imported.ml): values wrapped
-   in DQUOTEs keep their quotes; Go, Werkzeug and CPython strip them, and RFC
-   6265 allows the quoted form of cookie-value. Do clients send quoted values
-   in practice? Dream's own encrypted cookies are unaffected either way. *)
 let from_cookie s =
   s
   |> String.split_on_char ';'
