@@ -449,14 +449,22 @@ let to_form_urlencoded dictionary =
   |> List.map (fun (name, value) -> name, [value])
   |> Uri.encoded_of_query
 
+(* Empty pieces between '&' separators are skipped, as the WHATWG URL
+   Standard's application/x-www-form-urlencoded parser does ("If bytes is the
+   empty byte sequence, then continue"). A piece "=" is not empty, and still
+   gives ("", ""). *)
 let from_form_urlencoded string =
-  if string = "" then
+  let pieces =
+    String.split_on_char '&' string
+    |> List.filter (fun piece -> piece <> "")
+  in
+  if pieces = [] then
     []
   else
-    (* [Uri.query_of_encoded] replaces '+' in place, which changes its argument
-       on OCaml >= 5.5 when the string has no '&' and no '=' (mirage/ocaml-uri
-       issue #185), so give it a copy. *)
-    Bytes.to_string (Bytes.of_string string)
+    (* Joining the pieces gives [Uri.query_of_encoded] a new string. It
+       replaces '+' in place, which would change its argument on OCaml >= 5.5
+       when the string has no '&' and no '=' (mirage/ocaml-uri issue #185). *)
+    String.concat "&" pieces
     |> Uri.query_of_encoded
     |> List.map (fun (name, values) -> name, String.concat "," values)
 

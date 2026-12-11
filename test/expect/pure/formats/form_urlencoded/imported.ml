@@ -117,13 +117,11 @@ let%expect_test _ =
   decode "a=b&c=d&";
   decode "&&&a=b&&&&c=d&";
   [%expect {|
-    "&"                      -> [""=""; ""=""]
-    "&a"                     -> [""=""; "a"=""]
-    "a&"                     -> ["a"=""; ""=""]
-    "a=b&c=d&"               -> ["a"="b"; "c"="d"; ""=""]
-    "&&&a=b&&&&c=d&"         -> [""=""; ""=""; ""=""; "a"="b"; ""=""; ""=""; ""=""; "c"="d"; ""=""] |}]
-  (* Upstream (WHATWG): empty pieces are skipped: [], [a=""], [a=""],
-     [a=b; c=d] and [a=b; c=d]. *)
+    "&"                      -> []
+    "&a"                     -> ["a"=""]
+    "a&"                     -> ["a"=""]
+    "a=b&c=d&"               -> ["a"="b"; "c"="d"]
+    "&&&a=b&&&&c=d&"         -> ["a"="b"; "c"="d"] |}]
 
 (* Origin: CPython test_urlparse.py, parse_qsl_test_cases, L18-L32. *)
 let%expect_test _ =
@@ -143,8 +141,8 @@ let%expect_test _ =
   decode "a=1&a=2";
   [%expect {|
     ""                       -> []
-    "&"                      -> [""=""; ""=""]
-    "&&"                     -> [""=""; ""=""; ""=""]
+    "&"                      -> []
+    "&&"                     -> []
     "="                      -> [""=""]
     "=a"                     -> [""="a"]
     "a"                      -> ["a"=""]
@@ -153,10 +151,9 @@ let%expect_test _ =
     "a%3Db=c"                -> ["a=b"="c"]
     "a=b&c=d"                -> ["a"="b"; "c"="d"]
     "a=b%26c=d"              -> ["a"="b&c=d"]
-    "&a=b"                   -> [""=""; "a"="b"]
+    "&a=b"                   -> ["a"="b"]
     "a=a+b&b=b+c"            -> ["a"="a b"; "b"="b c"]
     "a=1&a=2"                -> ["a"="1"; "a"="2"] |}]
-  (* Upstream (CPython): "&" and "&&" give [], and "&a=b" gives [a=b]. *)
 
 (* Origin: Node test-querystring.js, qsTestCases (L80-L108): the cases with
    empty pieces between '&' separators. *)
@@ -178,24 +175,22 @@ let%expect_test _ =
   decode "%20+&";
   decode "=%20+&";
   [%expect {|
-    "&&foo=bar&&"            -> [""=""; ""=""; "foo"="bar"; ""=""; ""=""]
-    "&"                      -> [""=""; ""=""]
-    "&&&&"                   -> [""=""; ""=""; ""=""; ""=""; ""=""]
-    "&=&"                    -> [""=""; ""=""; ""=""]
-    "&=&="                   -> [""=""; ""=""; ""=""]
-    "+&"                     -> [" "=""; ""=""]
-    "+=&"                    -> [" "=""; ""=""]
-    "a&&b"                   -> ["a"=""; ""=""; "b"=""]
-    "a=a&&b=b"               -> ["a"="a"; ""=""; "b"="b"]
-    "&a"                     -> [""=""; "a"=""]
-    "&="                     -> [""=""; ""=""]
-    "a&a&"                   -> ["a"=""; "a"=""; ""=""]
-    "a+&"                    -> ["a "=""; ""=""]
-    "=a+&"                   -> [""="a "; ""=""]
-    "%20+&"                  -> ["  "=""; ""=""]
-    "=%20+&"                 -> [""="  "; ""=""] |}]
-  (* Upstream (Node): empty pieces are skipped, so "&" and "&&&&" give {},
-     "&=&" gives {"": ""}, and "&=&=" gives {"": ["", ""]}. *)
+    "&&foo=bar&&"            -> ["foo"="bar"]
+    "&"                      -> []
+    "&&&&"                   -> []
+    "&=&"                    -> [""=""]
+    "&=&="                   -> [""=""; ""=""]
+    "+&"                     -> [" "=""]
+    "+=&"                    -> [" "=""]
+    "a&&b"                   -> ["a"=""; "b"=""]
+    "a=a&&b=b"               -> ["a"="a"; "b"="b"]
+    "&a"                     -> ["a"=""]
+    "&="                     -> [""=""]
+    "a&a&"                   -> ["a"=""; "a"=""]
+    "a+&"                    -> ["a "=""]
+    "=a+&"                   -> [""="a "]
+    "%20+&"                  -> ["  "=""]
+    "=%20+&"                 -> [""="  "] |}]
 
 (* Origin: WPT url/urlsearchparams-stringifier.any.js, L3-L101. WHATWG
    encodes space as '+'. *)
@@ -255,15 +250,14 @@ let%expect_test _ =
   round_trip "b=%2%2af%2a";
   round_trip "b=%%2a";
   [%expect {|
-    "a=b&c=d&&e&&"           -> "a=b&c=d&=&e=&=&="
+    "a=b&c=d&&e&&"           -> "a=b&c=d&e="
     "a = b &a=b&c=d%20"      -> "a%20=%20b%20&a=b&c=d%20"
     "a=&a=b"                 -> "a=&a=b"
     "b=%2sf%2a"              -> "b=%252sf*"
     "b=%2%2af%2a"            -> "b=%252*f*"
     "b=%%2a"                 -> "b=%25*" |}]
-  (* Upstream (WHATWG): "a=b&c=d&e=" and "a+=+b+&a=b&c=d+". The extra pairs
-     in the first come from empty pieces. %20 in place of '+' needs no action:
-     decoders read both alike. *)
+  (* Upstream (WHATWG): "a+=+b+&a=b&c=d+" for the second. No action: %20 in
+     place of '+', since decoders read both alike. *)
 
 (* Origin: Go net/url url_test.go, queryEscapeTests (L1095), each string used
    as a value, and encodeQueryTests (L1206). *)
