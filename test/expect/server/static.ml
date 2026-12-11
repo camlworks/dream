@@ -300,16 +300,13 @@ let%expect_test _ =
 
 (* If-Match and If-Unmodified-Since. *)
 
-(* A failing If-Match. *)
+(* A failing If-Match yields a 412 with no body, and closes the loader's
+   body. *)
 let%expect_test _ =
   run ~headers:["If-Match", "\"stale\""] ();
   [%expect {|
-    200
-    Content-Location: /static/hello.en
-    Content-Type: text/plain
-    ETag: "abc"
-    X-Custom: dropped on 304
-    body closed: false |}]
+    412
+    body closed: true |}]
 
 (* Origin: Go src/net/http/fs_test.go, testServeContent (L943):
    ifmatch_matches, ifmatch_star, ifmatch_failed, ifmatch_fails_on_weak_etag,
@@ -326,10 +323,10 @@ let%expect_test _ =
   [%expect {|
     200  If-Match: "\"Z\", \"A\""
     200  If-Match: "*"
-    200  If-Match: "\"B\""
-    200  If-Match: "W/\"A\""
+    412  If-Match: "\"B\""
+    412  If-Match: "W/\"A\""
     200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    200  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:58 GMT" |}]
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:58 GMT" |}]
 
 (* Origin: pillarjs/send test/send.js, "where If-Match is set" (L471-L503) and
    "where If-Unmodified-Since is set" (L560-L592), at
@@ -347,10 +344,10 @@ let%expect_test _ =
   conditional ~last_modified:lm0 ["If-Unmodified-Since", "foo"];
   [%expect {|
     200  If-Match: "*"
-    200  If-Match: "\"foo\",, \"bar\" ,"
+    412  If-Match: "\"foo\",, \"bar\" ,"
     200  If-Match: "\"foo\", \"bar\", \"foo\""
     200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    200  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:00 GMT"
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:00 GMT"
     200  If-Unmodified-Since: "foo" |}]
 
 (* Origin: actix-files src/lib.rs, test_if_match_overrides_if_unmodified_since
@@ -365,7 +362,7 @@ let%expect_test _ =
     ["If-Match", "\"nonmatching-etag\""; "If-Unmodified-Since", lm0];
   [%expect {|
     200  If-Match: "\"foo\"", If-Unmodified-Since: "Thu, 01 Jan 1970 00:00:00 GMT"
-    200  If-Match: "\"nonmatching-etag\"", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+    412  If-Match: "\"nonmatching-etag\"", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
 (* Origin: not from an upstream suite; added for Dream. An If-Match with no
    entity-tags, with a matching If-Unmodified-Since, then an If-Match that is
@@ -377,9 +374,9 @@ let%expect_test _ =
   conditional ~etag:"\"foo\"" ~last_modified:lm0 ["If-Match", "foo"];
   conditional ~last_modified:lm0 ["If-Match", "\"foo\""];
   [%expect {|
-    200  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    200  If-Match: "foo"
-    200  If-Match: "\"foo\"" |}]
+    412  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    412  If-Match: "foo"
+    412  If-Match: "\"foo\"" |}]
 
 (* Dream.from_filesystem, in a temporary directory. *)
 
