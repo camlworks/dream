@@ -24,41 +24,62 @@ let header request name =
 
 (* An entity-tag list (RFC 9110 section 8.8.3): entity-tags, each an optional
    weakness prefix [W/] and a quoted opaque tag, separated by commas and
-   optional whitespace. Opaque tags may contain commas. Returns the tags as
-   (weak, opaque tag with its quotes), or [None] if the list is malformed. *)
+   optional whitespace. Opaque tags may contain commas, but only [etagc]
+   characters. Returns the tags as (weak, opaque tag with its quotes), or
+   [None] if the list is malformed. *)
 let parse_entity_tags value =
   let length = String.length value in
-  let is_separator c = c = ' ' || c = '\t' || c = ',' in
-  let rec skip_separators index =
-    if index < length && is_separator value.[index] then
-      skip_separators (index + 1)
-    else
-      index
+  let is_ows c = c = ' ' || c = '\t' in
+  let is_etagc c =
+    c = '\x21' || (c >= '\x23' && c <= '\x7E') || Char.code c >= 0x80
   in
-  let rec parse tags index =
-    let index = skip_separators index in
+  let rec skip_ows index =
+    if index < length && is_ows value.[index] then skip_ows (index + 1)
+    else index
+  in
+  (* Parses one entity-tag at [index]. Returns whether it is weak, the quoted
+     opaque tag, and the index just past its closing quote. *)
+  let parse_tag index =
+    let weak, index =
+      if index + 1 < length && value.[index] = 'W' && value.[index + 1] = '/'
+      then true, index + 2
+      else false, index
+    in
+    if index >= length || value.[index] <> '"' then
+      None
+    else
+      let rec scan i =
+        if i >= length then
+          None
+        else if value.[i] = '"' then
+          Some ((weak, String.sub value index (i + 1 - index)), i + 1)
+        else if is_etagc value.[i] then
+          scan (i + 1)
+        else
+          None
+      in
+      scan (index + 1)
+  in
+  (* A comma is required between entity-tags. Empty elements (extra commas)
+     are tolerated, as recipients must ignore a reasonable number of them
+     (RFC 9110 section 5.6.1). *)
+  let rec parse_list tags index =
+    let index = skip_ows index in
     if index >= length then
       Some (List.rev tags)
+    else if value.[index] = ',' then
+      parse_list tags (index + 1)
     else
-      let weak, index =
-        if index + 1 < length && value.[index] = 'W' && value.[index + 1] = '/'
-        then true, index + 2
-        else false, index
-      in
-      if index >= length || value.[index] <> '"' then
-        None
-      else
-        match String.index_from_opt value (index + 1) '"' with
-        | None -> None
-        | Some closing ->
-          let next = closing + 1 in
-          if next < length && not (is_separator value.[next]) then
-            None
-          else
-            let opaque = String.sub value index (next - index) in
-            parse ((weak, opaque)::tags) next
+      match parse_tag index with
+      | None -> None
+      | Some (tag, next) ->
+        let after = skip_ows next in
+        if after < length && value.[after] <> ',' then
+          None
+        else
+          parse_list (tag::tags) after
   in
-  parse [] 0
+  parse_list [] 0
 
 (* A precondition header: absent, [*], a list of entity-tags, or malformed. A
    header with no entity-tags, such as an empty one, is present all the same:

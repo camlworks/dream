@@ -129,5 +129,83 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
-    __Host-=v; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, and no Domain"
+    |}]
+
+(* Dream.set_cookie applies the same field validation as Dream.to_set_cookie. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~domain:"" response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~path:(Some "/a;b") response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~max_age:0. response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~max_age:nan response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) response request
+      "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) ~secure:true
+      response request "c" "v");
+  [%expect {|
+    Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\""
+    Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a;b\""
+    c=v; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+    Invalid_argument "Dream.to_set_cookie: invalid Max-Age nan"
+    Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
+    __Host-c=v; Path=/; Secure; HttpOnly; SameSite=None
+    |}]
+
+(* The Http and Host-Http prefixes require Secure and HttpOnly. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Http)
+      response request "c" "v");
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Host_http)
+      response request "c" "v");
+  [%expect {|
+    __Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
+    __Host-Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
+    |}]
+
+(* Dream.cookie resolves the same new prefix variants as Dream.set_cookie. *)
+
+let%expect_test "Http cookie prefixes are read symmetrically" =
+  let get (prefix : [< `Host | `Secure | `Host_http | `Http ] option) header =
+    let request = Dream.request ~headers:["Cookie", header] "" in
+    Dream.cookie ~decrypt:false ~secure:true ~prefix request "c"
+    |> Option.value ~default:"<none>"
+  in
+  print_endline (get (Some `Http) "__Http-c=v");
+  print_endline (get (Some `Host_http) "__Host-Http-c=v");
+  [%expect {|
+    v
+    v
+    |}]
+
+(* Dream.set_cookie applies the 4096-byte limit after encryption: 4000 bytes
+   of plaintext is below the limit, but the encrypted value is above it. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.set_cookie response request "c" (String.make 4000 'a'));
+  [%expect {|
+    Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes"
+    |}]
+
+(* Dream.drop_cookie accepts the new prefix variants. *)
+
+let%expect_test _ =
+  set_cookie_or_exn (fun response request ->
+    Dream.drop_cookie ~secure:true ~prefix:(Some `Http) response request "c");
+  set_cookie_or_exn (fun response request ->
+    Dream.drop_cookie ~secure:true ~prefix:(Some `Host_http) response request
+      "c");
+  [%expect {|
+    __Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
+    __Host-Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
     |}]

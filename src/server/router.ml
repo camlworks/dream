@@ -26,6 +26,18 @@ type token =
   | Param of string
   | Wildcard of string
 
+(* A parameter name may appear only once in a pattern, as in Go's ServeMux,
+   since [param] can return only one of the values. A route under a scope may
+   still bind a name of the scope's prefix again, and shadow it. *)
+let check_duplicate_params route tokens =
+  ignore @@ List.fold_left (fun names -> function
+    | Param name ->
+      if List.mem name names then
+        Printf.ksprintf failwith "Duplicate path parameter name '%s' in '%s'"
+          name route;
+      name::names
+    | Literal _ | Wildcard _ -> names) [] tokens
+
 (* Decision needed (test/expect/server/router_imported.ml, httprouter
    TestEmptyWildcardName and TestTreeDoubleWildcard): odd patterns are
    accepted. "/:foo:bar" makes a parameter named
@@ -96,6 +108,7 @@ let parse string =
 
   let tokens = parse_separator [] 0 in
   validate string tokens;
+  check_duplicate_params string tokens;
   tokens
 
 let rec strip_empty_trailing_token = function
@@ -187,6 +200,10 @@ let path_field : string list Message.field =
 (* TODO It would be nice not to repeat the work of splitting the path and query
    string. *)
 (* TODO Remove this from the API. *)
+(* TODO A server-wide OPTIONS request in absolute-form, with an empty path and no
+   query, is the asterisk-form "*" (RFC 9112 section 3.2.4), but [split_target]
+   does not see the method and so gives "/" (RFC 9110 section 4.2.3). The method
+   is available here, so this function could tell the two apart. *)
 let path the_request =
   match Message.field the_request path_field with
   | Some path -> path

@@ -206,6 +206,15 @@ let%expect_test _ =
   redirect "?x=1";
   redirect "#top";
 
+  (* Characters that cannot appear in a URI reference are percent-encoded, so
+     a [Location] cannot break out of its header line or carry invalid bytes.
+     Control characters are data here and become ordinary percent escapes. *)
+  redirect "/a b?q=c d#e f";
+  redirect "/caf\xc3\xa9";
+  redirect "/a\\b{c}|d^e`f\"g<h>i";
+  redirect "/a\r\nX-Injected: yes";
+  redirect "/a\x00b\x7f";
+
   (* A [Location] header set directly, e.g. on a [201 Created] response, is also
      translated, not just the ones produced by [Dream.redirect]. *)
   location_of (fun _ ->
@@ -225,6 +234,11 @@ let%expect_test _ =
     ../next
     ?x=1
     #top
+    /prefix/a%20b?q=c%20d#e%20f
+    /prefix/caf%C3%A9
+    /prefix/a%5Cb%7Bc%7D%7Cd%5Ee%60f%22g%3Ch%3Ei
+    /prefix/a%0D%0AX-Injected:%20yes
+    /prefix/a%00b%7F
     /prefix/thing |}]
 
 let%expect_test _ =
@@ -1312,3 +1326,26 @@ let%expect_test _ =
   [%expect {|
     Response: 200 OK
     foo |}]
+
+
+
+(* Duplicate parameter names. *)
+
+(* Origin: Go src/net/http/pattern_test.go, L150, at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/pattern_test.go#L150:
+   duplicate wildcard names are rejected ("/a/{x}/b/{x...}"). *)
+let%expect_test _ =
+  show_tokens "/a/:x/b/:x";
+  (* Registration rejects the pattern: [Dream.get] parses it, so the failure
+     is raised while the route list is built, before any request exists. *)
+  begin
+    try
+      let _router = Dream.router [
+        Dream.get "/a/:x/b/:x" (fun _ -> Dream.respond "");
+      ] in
+      ()
+    with Failure message -> print_endline message
+  end;
+  [%expect {|
+    Duplicate path parameter name 'x' in '/a/:x/b/:x'
+    Duplicate path parameter name 'x' in '/a/:x/b/:x' |}]

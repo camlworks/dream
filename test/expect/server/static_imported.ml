@@ -213,8 +213,8 @@ let%expect_test _ =
 (* Origin: pillarjs/send test/send.js, L62. *)
 let%expect_test _ =
   get "/static/some%00thing.txt";
-  [%expect {| "/static/some%00thing.txt"                   200 loader got "some\000thing.txt" |}]
-  (* Upstream (send): 400. *)
+  [%expect {| "/static/some%00thing.txt"                   404 |}]
+  (* Upstream (send): 400. Since #496, Dream answers 404, as Go does. *)
 
 (* Origin: Go fs_test.go, testFileServerNullByte (L751-L757). *)
 let%expect_test _ =
@@ -222,16 +222,16 @@ let%expect_test _ =
   get "/static/%00";
   get "/static/file/qwe/%00";
   [%expect {|
-    "/static/file%00"                            200 loader got "file\000"
-    "/static/%00"                                200 loader got "\000"
-    "/static/file/qwe/%00"                       200 loader got "file/qwe/\000" |}]
-  (* Upstream (Go): 404. *)
+    "/static/file%00"                            404
+    "/static/%00"                                404
+    "/static/file/qwe/%00"                       404 |}]
 
 (* Origin: Elixir Plug test/plug/static_test.exs, L287. *)
 let%expect_test _ =
   get "/static/sample.txt%00.html";
-  [%expect {| "/static/sample.txt%00.html"                 200 loader got "sample.txt\000.html" |}]
-  (* Upstream (Plug): InvalidPathError (400). *)
+  [%expect {| "/static/sample.txt%00.html"                 404 |}]
+  (* Upstream (Plug): InvalidPathError (400). Since #496, Dream answers 404,
+     as Go does. *)
 
 (* Origin: not from an upstream suite; added for Dream. *)
 let%expect_test _ =
@@ -300,6 +300,45 @@ let conditional ?(method_ = `GET) ?(etag = Some "\"foo\"")
 let lm0 = Some "Sat, 01 Jan 2000 00:00:00 GMT"
 let lm1 = Some "Sat, 01 Jan 2000 01:00:00 GMT"
 
+(* Origin: jshttp/fresh test/fresh.js, "when requested with If-None-Match"
+   (L6-L93). The response's ETag is "foo" unless stated otherwise. *)
+let%expect_test _ =
+  conditional [];
+  conditional ["If-None-Match", "\"foo\""];
+  conditional ~etag:(Some "\"bar\"") ["If-None-Match", "\"foo\""];
+  conditional ["If-None-Match", "\"bar\" , \"foo\""];
+  conditional ["If-None-Match", "\"bar\",\t\"foo\""];
+  conditional ~etag:None ~last_modified:None ["If-None-Match", "\"foo\""];
+  conditional ~etag:(Some "W/\"foo\"") ["If-None-Match", "W/\"foo\""];
+  conditional ~etag:(Some "\"foo\"") ["If-None-Match", "W/\"foo\""];
+  conditional ["If-None-Match", "\"foo\""];
+  conditional ~etag:(Some "W/\"foo\"") ["If-None-Match", "\"foo\""];
+  conditional ["If-None-Match", "*"];
+  conditional ["If-None-Match", "*, \"bar\""];
+  conditional ["If-None-Match", "\"bar\", *"];
+  [%expect {|
+    200
+    304  If-None-Match: "\"foo\""
+    200  If-None-Match: "\"foo\""
+    304  If-None-Match: "\"bar\" , \"foo\""
+    304  If-None-Match: "\"bar\",\t\"foo\""
+    200  If-None-Match: "\"foo\""
+    304  If-None-Match: "W/\"foo\""
+    304  If-None-Match: "W/\"foo\""
+    304  If-None-Match: "\"foo\""
+    304  If-None-Match: "\"foo\""
+    304  If-None-Match: "*"
+    200  If-None-Match: "*, \"bar\""
+    200  If-None-Match: "\"bar\", *" |}]
+  (* Upstream (fresh): stale (200) without a precondition, on a mismatch, and
+     without an ETag; "*" is ignored unless it is the only value, so
+     "*, \"bar\"" is stale. Go, by contrast, matches "*" anywhere: fs.go's
+     checkIfNoneMatch (L535-L563) answers 304 when a "*" appears anywhere in
+     the list, so "\"bar\", *" is a match there. No action: Dream agrees with
+     fresh, and with RFC 9110 §13.1.2. Such a value is neither "*" nor a list
+     of entity-tags, so the precondition is ignored and the full response is
+     sent. *)
+
 (* Origin: Go fs_test.go, testServeContent (L943): not_modified_etag,
    not_modified_etag_no_seek, if_none_match_mismatch and
    if_none_match_malformed (L1010-L1041). *)
@@ -320,7 +359,6 @@ let%expect_test _ =
   conditional ["If-None-Match", "W/\"foo\", \"123\""];
   conditional ["If-None-Match", "\"123\",\tW/\"foo\""];
   conditional ["If-None-Match", "*"];
-  conditional ["If-None-Match", " \t* \t"];
   conditional ["If-None-Match", "\"123\""];
   conditional ["If-None-Match", "\"*\""];
   conditional ["If-None-Match", "\"foo,*,bar\""];
@@ -328,7 +366,6 @@ let%expect_test _ =
     304  If-None-Match: "W/\"foo\", \"123\""
     304  If-None-Match: "\"123\",\tW/\"foo\""
     304  If-None-Match: "*"
-    304  If-None-Match: " \t* \t"
     200  If-None-Match: "\"123\""
     200  If-None-Match: "\"*\""
     200  If-None-Match: "\"foo,*,bar\"" |}]
@@ -403,6 +440,22 @@ let%expect_test _ =
     200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     412  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
+(* Origin: jshttp/fresh test/fresh.js, "when requested with Cache-Control:
+   no-cache" (L172-L193). *)
+let%expect_test _ =
+  conditional ["Cache-Control", "no-cache"];
+  conditional ["Cache-Control", "no-cache"; "If-None-Match", "\"foo\""];
+  conditional ~etag:None ~last_modified:(Some last_modified)
+    ["Cache-Control", "no-cache";
+     "If-Modified-Since", "Sat, 01 Jan 2000 01:00:00 GMT"];
+  [%expect {|
+    200  Cache-Control: "no-cache"
+    304  Cache-Control: "no-cache", If-None-Match: "\"foo\""
+    304  Cache-Control: "no-cache", If-Modified-Since: "Sat, 01 Jan 2000 01:00:00 GMT" |}]
+  (* Upstream (fresh): all stale (200). Go, Starlette and actix ignore the
+     directive. No action: Dream sides with the majority; no-cache in a
+     request addresses caches (RFC 9111 §5.2.1.4), not the origin server. *)
+
 (* Origin: Go fs_test.go, testServeContent (L943): ifmatch_matches,
    ifmatch_star, ifmatch_failed, ifmatch_fails_on_weak_etag,
    if_unmodified_since_true and if_unmodified_since_false (L1138-L1190). RFC
@@ -430,7 +483,7 @@ let%expect_test _ =
    file's ETag is not in the list. *)
 let%expect_test _ =
   conditional ["If-Match", "*"];
-  conditional ~etag:(Some "\"baz\"") ["If-Match", " \"foo\",, \"bar\" ,"];
+  conditional ~etag:(Some "\"baz\"") ["If-Match", "\"foo\",, \"bar\" ,"];
   conditional ["If-Match", "\"foo\", \"bar\", \"foo\""];
   conditional ~last_modified:lm0
     ["If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
@@ -439,7 +492,7 @@ let%expect_test _ =
   conditional ["If-Unmodified-Since", "foo"];
   [%expect {|
     200  If-Match: "*"
-    412  If-Match: " \"foo\",, \"bar\" ,"
+    412  If-Match: "\"foo\",, \"bar\" ,"
     200  If-Match: "\"foo\", \"bar\", \"foo\""
     200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
     412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:00 GMT"
@@ -457,6 +510,17 @@ let%expect_test _ =
   [%expect {|
     200  If-Match: "\"foo\"", If-Unmodified-Since: "Thu, 01 Jan 1970 00:00:00 GMT"
     412  If-Match: "\"nonmatching-etag\"", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
+(* Origin: not from an upstream suite; added for Dream. Range is not
+   supported: the full representation is always sent (see Dream.static). *)
+let%expect_test _ =
+  conditional ["Range", "bytes=0-1"];
+  conditional ["Range", "bytes=9-50"];
+  conditional ["If-Range", "\"foo\""; "Range", "bytes=0-1"];
+  [%expect {|
+    200  Range: "bytes=0-1"
+    200  Range: "bytes=9-50"
+    200  If-Range: "\"foo\"", Range: "bytes=0-1" |}]
 
 (* Origin: actix-files src/lib.rs, test_if_none_match_get_and_head (L115),
    test_if_none_match_post (L141) and test_if_modified_since_post (L188). *)

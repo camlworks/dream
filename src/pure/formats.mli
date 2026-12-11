@@ -10,9 +10,17 @@
 
 
 val html_escape : string -> string
+
+val validate_header_name : string -> unit
+val validate_header_value : string -> unit
+val validate_header : string -> string -> unit
+val headers_are_valid : (string * string) list -> bool
+val validate_request_header : string -> string -> unit
+val request_headers_are_valid : (string * string) list -> bool
 val to_base64url : string -> string
 val from_base64url : string -> string option
 val to_percent_encoded : ?international:bool -> string -> string
+val to_uri_reference : string -> string
 val from_percent_encoded : string -> string
 val to_form_urlencoded : (string * string) list -> string
 val from_form_urlencoded : string -> (string * string) list
@@ -36,3 +44,4 @@ val to_set_cookie :
   ?http_only:bool ->
   ?same_site:[ `Strict | `Lax | `None ] ->
     string -> string -> string
+(** Raises [Invalid_argument] if any cookie field or attribute is invalid. *)

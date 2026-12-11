@@ -409,7 +409,8 @@ module Make
     response
   (** Creates a new {!type-response} with the given string as body. [~code] and
       [~status] are two ways to specify the {!type-status} code, which is [200 OK]
-      by default. The headers are empty by default.
+      by default. The headers are empty by default. Raises [Invalid_argument] if a
+      header name or value in [~headers] is invalid; see {!Dream.add_header}.
 
       Note that browsers may interpret lack of a [Content-Type:] header as if its
       value were [application/octet-stream] or [text/html; charset=us-ascii],
@@ -565,13 +566,20 @@ module Make
 
   val add_header : 'a message -> string -> string -> unit
   (** Appends a header with the given name and value. Does not remove any existing
-      headers with the same name. *)
+      headers with the same name.
+
+      Raises [Invalid_argument] if [name] is not a valid HTTP header name, or if
+      [value] contains [CR], [LF], [NUL], or another control character besides
+      horizontal tab, or begins or ends with whitespace. *)
 
   val drop_header : 'a message -> string -> unit
   (** Removes all headers with the given name. *)
 
   val set_header : 'a message -> string -> string -> unit
-  (** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}. *)
+  (** Equivalent to {!Dream.drop_header} followed by {!Dream.add_header}.
+
+      Raises [Invalid_argument] under the same conditions as {!Dream.add_header};
+      the existing header is left unchanged in that case. *)
 
   (** {1 Cookies}
 
@@ -591,7 +599,7 @@ module Make
 
       {v
   __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
-    Path=/; Secure; HttpOnly; SameSite=Strict
+    Path=/; Secure; HttpOnly; SameSite=Lax
       v}
 
       {!Dream.set_cookie} has a large number of optional arguments for tweaking
@@ -599,7 +607,7 @@ module Make
       {!Dream.cookie} to automatically undo the result. *)
 
   val set_cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?encrypt:bool ->
     ?expires:float ->
     ?max_age:float ->
@@ -631,40 +639,59 @@ module Make
       [~expires] and [~max_age] are independently useful. In particular, to delete
       a cookie, use [~expires:0.]
 
-      - [~prefix] sets [__Host-], [__Secure-], or no prefix, from most secure to
-        least. A conforming client will refuse to accept the cookie if [~domain],
-        [~path], and [~secure] don't match the constraints implied by the prefix.
-        By default, {!Dream.set_cookie} chooses the most restrictive prefix based
-        on the other settings and the {!type-request}. See
-        {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.3}
-        RFC 6265bis §4.1.3} and
+      Raises [Invalid_argument] if the name, value, or any attribute is invalid,
+      or if the name and value together exceed 4096 bytes after encryption.
+      See {!Dream.to_set_cookie}.
+
+      - [~prefix] sets [__Host-Http-], [__Http-], [__Host-], [__Secure-], or no
+        prefix, from most secure to least. A conforming client will refuse to
+        accept the cookie if [~domain], [~path], [~secure], and [~http_only]
+        don't match the constraints implied by the prefix. By default,
+        {!Dream.set_cookie} chooses [__Host-] or [__Secure-] based on the
+        other settings. See
+        {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.3}
+        RFC 10025 §4.1.3},
+        {{:https://datatracker.ietf.org/doc/draft-ietf-httpbis-layered-cookies/}
+        the layered cookies draft} ([__Http-] and [__Host-Http-]), and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Cookie_prefixes}
         MDN}. Without a prefix, the name must not be empty, or
         [Invalid_argument] is raised. This happens by default over plain HTTP.
-        See {!Dream.to_set_cookie}.
-      - [~encrypt:false] disables cookie encryption. In that case, you must make
-        sure that the cookie value does not contain [=], [;], or newlines. The
-        easiest way to do so is to pass the value through an encoder like
+        Explicitly requesting a prefix whose constraints are not met also raises
+        [Invalid_argument]. See {!Dream.to_set_cookie}.
+      - [~encrypt:false] disables cookie encryption. The value must then be a
+        valid cookie value: US-ASCII without semicolons, commas, whitespace,
+        backslashes, or control characters. Double quotes are allowed only as
+        an enclosing pair around the whole value. The easiest way to ensure
+        this is to pass the value through an encoder like
         {!Dream.to_base64url}. See {!Dream.run} argument [~secret].
       - [~expires] sets the [Expires=] attribute. The value is compatible with
         {{:https://v2.ocaml.org/api/Unix.html#VALgettimeofday}
-        [Unix.gettimeofday]}. See
+        [Unix.gettimeofday]}. Dates outside the representable range
+        1601-01-01 to 9999-12-31 are clamped to it. Positive or negative
+        infinity and [NaN] raise [Invalid_argument]. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.1}
         RFC 6265bis §4.1.2.1} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~max_age] sets the [Max-Age=] attribute. See
+      - [~max_age] sets the [Max-Age=] attribute. Unlike [~expires], it is an
+        offset in seconds, not an absolute date. Fractional seconds are rounded
+        down. Zero and negative values expire the cookie immediately. Positive
+        or negative infinity and [NaN] raise [Invalid_argument]. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.2}
         RFC 6265bis §4.1.2.2} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#define_the_lifetime_of_a_cookie}
         MDN}.
-      - [~domain] sets the [Domain=] attribute. See
+      - [~domain] sets the [Domain=] attribute. It must be a valid ASCII domain
+        name, or [Invalid_argument] is raised. A leading dot is accepted and
+        removed for compatibility. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.3}
         RFC 6265bis §4.1.2.3} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Domain_attribute}
         MDN}.
       - [~path] sets the [Path=] attribute. By default, [Path=] set to the site
-        prefix in the {!type-request}, which is usually [/]. See
+        prefix in the {!type-request}, which is usually [/]. The path must not
+        contain semicolons, control characters, or non-ASCII bytes, and must be
+        at most 1024 bytes. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.4}
         RFC 6265bis §4.1.2.4} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#Path_attribute}
@@ -681,8 +708,9 @@ module Make
         RFC 6265bis §4.1.2.6} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies}
         MDN}.
-      - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Strict]
-        by default. See
+      - [~same_site] sets the [SameSite=] attribute. [SameSite] is set to [Lax]
+        by default. [SameSite=None] requires [~secure:true], or
+        [Invalid_argument] is raised. See
         {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-4.1.2.7}
         RFC 6265bis §4.1.2.7} and
         {{:https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#SameSite_attribute}
@@ -692,7 +720,7 @@ module Make
       any inference. *)
 
   val drop_cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?domain:string ->
     ?path:string option ->
     ?secure:bool ->
@@ -709,7 +737,7 @@ module Make
       to {!Dream.set_cookie}, to make sure that the same cookie is deleted. *)
 
   val cookie :
-    ?prefix:[< `Host | `Secure] option ->
+    ?prefix:[< `Host | `Secure | `Host_http | `Http] option ->
     ?decrypt:bool ->
     ?domain:string ->
     ?path:string option ->
@@ -1306,44 +1334,28 @@ module Make
   val router : route list -> handler
   (** Creates a router. If none of the routes match the request, the router
     returns {!Dream.not_found}. Route components starting with [:] are
-    parameters, which can be retrieved with {!Dream.param}. See example
+    parameters, which can be retrieved with {!Dream.param}. Parameters are
+    always whole components (i.e. ["/user_:name/"] is treated as a literal).
+    See example
     {{:https://github.com/camlworks/dream/tree/master/example/3-router#folders-and-files}
     [3-router]} \[{{:http://dream.as/3-router} playground}\].
-
-    A [`HEAD] request for which no {!Dream.head} route matches is routed like
-    the corresponding [`GET] request. The handler still sees [`HEAD], and the
-    response body is discarded before it is sent, as required by
-    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
-
-    An explicit {!Dream.head} route takes precedence wherever it appears in the
-    route list. Otherwise, a [`HEAD] request goes to the same route as a [`GET]
-    request would: for example, an earlier {!Dream.get} route takes precedence
-    over a later {!Dream.any} route that also matches.
-
-    If the [GET] response has a [Content-Length] header, or its body is already
-    available, the [HEAD] response preserves or derives the same
-    [Content-Length]. A streamed body of unknown length instead uses
-    [Transfer-Encoding: chunked]. The stream is closed, so the next
-    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
-    expected and not logged as an error.
 
     {[
       let () =
         Dream.run
         @@ Dream.router [
           Dream.get "/echo/:word" @@ fun request ->
-            Dream.html (Dream.param "word" request);
+            Dream.html (Dream.param request "word");
         ]
     ]}
 
-    {!Dream.scope} is the main form of site composition. However, Dream also
-    supports full subsites with [**]:
+    Dream also supports full subsites with [**]:
 
     {[
       let () =
         Dream.run
         @@ Dream.router [
-          Dream.get "/static/**" @@ Dream.static "www/static";
+          Dream.get "/static/**" @@ Dream.static ~loader "www/static";
         ]
     ]}
 
@@ -1351,13 +1363,41 @@ module Make
     next handler only sees the part of the path which matches the [**]. This
     prefix is stored in the request and can be retrieved using
     {!Dream.prefix}. It is mainly useful for “mounting” {!Dream.static} as a
-    subsite.
+    subsite. A route ending in [**] matches the remaining path, including the
+    empty remainder: ["/src/**"] matches ["/src/"] but not ["/src"].
 
-    It can also be used as an escape hatch to convert a handler, which may
-    include its own router, into a subsite. However, it is better to compose
-    sites with routes and {!Dream.scope} rather than opaque handlers and [**],
-    because, in the future, it may be possible to query routes for site
-    structure metadata. *)
+    {!Dream.scope} is the main form of site composition. [**] can also be
+    used as an escape hatch to convert a handler, which may include its own
+    router, into a subsite. However, it is better to compose sites with
+    routes and {!Dream.scope} rather than opaque handlers and [**], because,
+    in the future, it may be possible to query routes for site structure
+    metadata.
+
+    Route paths are matched against the decoded request path. In route
+    literals, write decoded characters such as ["/photos/södermalm/"], not the
+    percent-encoded wire form such as ["/photos/s%C3%B6dermalm/"]. The original
+    target, returned by {!Dream.target} and printed by the logger, remains
+    percent-encoded so it can be recorded without interpreting arbitrary client
+    input.
+
+    Matching is case-sensitive and trailing-slash strict. A path that would
+    match only if case or a trailing slash were ignored gets [404 Not Found].
+    The router itself does not redirect; use {!Dream.trailing_slash} for that.
+
+    Routes are tried in the order given, and the first match handles the
+    request, even if a later route is more specific. For [`HEAD], explicit
+    {!Dream.head} routes are tried first; if none matches, the request is
+    routed like the corresponding [`GET] request. The handler still sees
+    [`HEAD], and the response body is discarded before it is sent, as
+    required by
+    {{:https://www.rfc-editor.org/rfc/rfc9110#name-head} RFC 9110 §9.3.2}.
+
+    If the [GET] response has a [Content-Length] header, or its body is already
+    available, the [HEAD] response preserves or derives the same
+    [Content-Length]. A streamed body of unknown length instead uses
+    [Transfer-Encoding: chunked]. The stream is closed, so the next
+    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
+    expected and not logged as an error. *)
 
   val get : string -> handler -> route
   (** Forwards [`GET] requests for the given path to the handler.
@@ -1390,7 +1430,13 @@ module Make
   (* :((( *)
   val param : request -> string -> string
   (** Retrieves the path parameter. If it is missing, {!Dream.param} raises an
-      exception — the program is buggy. *)
+      exception — the program is buggy.
+
+      A parameter name may appear only once in a route pattern: {!Dream.get}
+      and the other route functions raise [Failure] for a pattern such as
+      ["/a/:x/b/:x"]. A route under {!Dream.scope} may bind a parameter of the
+      scope's prefix again, and {!Dream.param} then returns the value bound
+      by the route. *)
 
   val scope : string -> middleware list -> route list -> route
   (** Groups routes under a common path prefix and middlewares. Middlewares are
@@ -1491,16 +1537,16 @@ module Make
         let () =
           Dream.run
           @@ Dream.router {
-            Dream.get "/static/**" @@ Dream.static "www/static";
+            Dream.get "/static/**" @@ Dream.static ~loader "www/static";
           }
           @@ Dream.not_found
       ]}
 
       [Dream.static local_directory] validates the path substituted for [**] by
       checking that it is (1) relative, (2) does not contain parent directory
-      references ([..]), and (3) does not contain separators ([/]) within
-      components. If these checks fail, {!Dream.static} responds with [404 Not
-      Found].
+      references ([..]), and (3) does not contain separators ([/]) or NUL bytes
+      within components. If these checks fail, {!Dream.static} responds with
+      [404 Not Found].
 
       If the checks succeed, {!Dream.static} calls [~loader local_directory path
       request], where
@@ -1509,9 +1555,9 @@ module Make
         {!Dream.static}.
       - [path] is what was substituted for [**].
 
-      The default loader is {!Dream.from_filesystem}. See example
+      [~loader] is required for Mirage. See example
       {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
-      [w-one-binary]} for a loader that serves files from memory instead.
+      [w-one-binary]} for one that serves files from memory.
 
       If the loader's response carries an [ETag:] or [Last-Modified:] header,
       {!Dream.static} evaluates the request's preconditions in the order of
@@ -1524,14 +1570,23 @@ module Make
         [If-Modified-Since:] date no earlier than [Last-Modified:], gives
         [304 Not Modified] with no body.
 
-      A precondition whose validator the response lacks, or whose date does
-      not parse, is ignored, except that an [If-Match:] listing entity-tags
-      fails without a strong [ETag:]. A loader opts into this handling simply
-      by setting those headers.
+      Entity-tags are quoted strings, which may contain commas. A
+      precondition whose validator the response lacks, or whose date does not
+      parse, is ignored, except that an [If-Match:] listing entity-tags fails
+      without a strong [ETag:]. An [If-Match:] that is not a list of
+      entity-tags fails, and an [If-None-Match:] that is not one matches
+      nothing. A loader opts into this handling simply by setting those
+      headers.
 
       {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
       [404 Not Found]. The loader runs for both. For [`HEAD], its response body
-      is discarded. *)
+      is discarded.
+
+      {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
+      ignores them gets the whole file sent: [200 OK], or [304 Not Modified]
+      as above. A loader may answer a range itself; its response is passed
+      through unchanged, apart from the [Content-Type:] header that
+      {!Dream.static} adds when the loader left it out. *)
 
   val mime_lookup : string -> (string * string) list
   (** Returns a [Content-Type:] header based on the given filename. This is mostly
@@ -2038,16 +2093,32 @@ module Make
       {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
       RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
-      Does not apply any encoding to names and values. Be sure to encode so that
-      names and values cannot contain `=`, `;`, or newline characters.
+      Does not apply any encoding to names and values.
 
-      Raises [Invalid_argument] if [name] is empty, because servers must not
-      produce nameless cookies. See
-      {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.1.1}
-      RFC 10025 §4.1.1}. *)
+      Names must be non-empty and may contain only visible ASCII characters,
+      excluding the delimiters `"(),/:;<=>?@[\]{}`.
+
+      Values may be empty or enclosed in double quotes. Apart from those quotes,
+      they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
+      and `\`. In particular, `=` is allowed.
+
+      Raises [Invalid_argument] if the name, value, or any attribute is
+      invalid. See {!set_cookie}. *)
 
   val split_target : string -> string * string
-  (** Splits a request target into a path and a query string. *)
+  (** Splits a request target into a path and a query string.
+
+      An absolute-form target with an empty path, such as ["http://h"], has the
+      path ["/"], because an empty path is equivalent to an absolute path of
+      ["/"] ({{:https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3} RFC 9110
+      §4.2.3}). That section excepts the target of a server-wide OPTIONS
+      request, but this function does not receive the method, so it returns
+      ["/"] for that case as well.
+
+      An authority-form target, such as ["www.example.com:80"], which is used
+      only with CONNECT requests, has no path
+      ({{:https://www.rfc-editor.org/rfc/rfc9112#section-3.2.3} RFC 9112
+      §3.2.3}), so the path is [""]. *)
 
   val from_path : string -> string list
   (** Splits the string into components on [/] and percent-decodes each component.
