@@ -483,6 +483,15 @@ let split_origin_form string =
       String.sub string (i + 1) (String.length string - i - 1)
     | None -> string, ""
   in
+  (* Decision needed (test/expect/server/router_imported.ml,
+     test/expect/pure/formats/target/imported.ml): decoding turns "%2e%2e" into
+     "..", and [from_path] below drops empty segments. So "/a/../c" binds a
+     route parameter to "..", "/static/%2e%2e/etc/passwd" reaches a "**"
+     handler as "/../etc/passwd", and "/x//z" matches "/x/z" with no redirect.
+     [Dream.static] rejects such paths itself; other "**" handlers do not.
+     Options: redirect to the cleaned path (Go), answer 400 (Plug, send,
+     actix), or leave it to handlers and document it. Interacts with
+     [Dream.trailing_slash]. Issue #503. *)
   let path =
     String.split_on_char '/' path
     |> List.map (fun segment ->
