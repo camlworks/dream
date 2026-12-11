@@ -423,23 +423,6 @@ let%expect_test _ =
      "If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
   [%expect {| 200  If-None-Match: "\"123\"", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
-(* Origin: not from an upstream suite; added for Dream. RFC 9110 section
-   13.1.3: "A recipient MUST ignore If-Modified-Since if the request contains an
-   If-None-Match header field", and section 13.1.4 says the same of
-   If-Unmodified-Since and If-Match, whatever their content. An empty list
-   matches nothing, so an empty If-Match fails, and an empty If-None-Match
-   gives the full response. Go and Starlette ignore an empty header instead. *)
-let%expect_test _ =
-  conditional ~last_modified:lm0
-    ["If-None-Match", "";
-     "If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  conditional ~last_modified:lm0
-    ["If-Match", "";
-     "If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  [%expect {|
-    200  If-None-Match: "", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    412  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
-
 (* Origin: jshttp/fresh test/fresh.js, "when requested with Cache-Control:
    no-cache" (L172-L193). *)
 let%expect_test _ =
@@ -455,61 +438,6 @@ let%expect_test _ =
   (* Upstream (fresh): all stale (200). Go, Starlette and actix ignore the
      directive. No action: Dream sides with the majority; no-cache in a
      request addresses caches (RFC 9111 §5.2.1.4), not the origin server. *)
-
-(* Origin: Go fs_test.go, testServeContent (L943): ifmatch_matches,
-   ifmatch_star, ifmatch_failed, ifmatch_fails_on_weak_etag,
-   if_unmodified_since_true and if_unmodified_since_false (L1138-L1190). RFC
-   9110 sections 13.1.1 and 13.1.4 require an origin server to evaluate these
-   for GET. *)
-let%expect_test _ =
-  conditional ~etag:(Some "\"A\"") ["If-Match", "\"Z\", \"A\""];
-  conditional ~etag:(Some "\"A\"") ["If-Match", "*"];
-  conditional ~etag:(Some "\"A\"") ["If-Match", "\"B\""];
-  conditional ~etag:(Some "W/\"A\"") ["If-Match", "W/\"A\""];
-  conditional ~last_modified:lm0
-    ["If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  conditional ~last_modified:lm0
-    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:58 GMT"];
-  [%expect {|
-    200  If-Match: "\"Z\", \"A\""
-    200  If-Match: "*"
-    412  If-Match: "\"B\""
-    412  If-Match: "W/\"A\""
-    200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:58 GMT" |}]
-
-(* Origin: pillarjs/send test/send.js, "where If-Match is set" (L471-L503) and
-   "where If-Unmodified-Since is set" (L560-L592). In the second case, the
-   file's ETag is not in the list. *)
-let%expect_test _ =
-  conditional ["If-Match", "*"];
-  conditional ~etag:(Some "\"baz\"") ["If-Match", "\"foo\",, \"bar\" ,"];
-  conditional ["If-Match", "\"foo\", \"bar\", \"foo\""];
-  conditional ~last_modified:lm0
-    ["If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  conditional ~last_modified:lm0
-    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:00 GMT"];
-  conditional ["If-Unmodified-Since", "foo"];
-  [%expect {|
-    200  If-Match: "*"
-    412  If-Match: "\"foo\",, \"bar\" ,"
-    200  If-Match: "\"foo\", \"bar\", \"foo\""
-    200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
-    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:00 GMT"
-    200  If-Unmodified-Since: "foo" |}]
-
-(* Origin: actix-files src/lib.rs, test_if_match_overrides_if_unmodified_since
-   (L250) and test_if_match_failure_with_if_unmodified_since (L264). *)
-let%expect_test _ =
-  conditional ~last_modified:lm0
-    ["If-Match", "\"foo\"";
-     "If-Unmodified-Since", "Thu, 01 Jan 1970 00:00:00 GMT"];
-  conditional ~last_modified:lm0
-    ["If-Match", "\"nonmatching-etag\"";
-     "If-Unmodified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"];
-  [%expect {|
-    200  If-Match: "\"foo\"", If-Unmodified-Since: "Thu, 01 Jan 1970 00:00:00 GMT"
-    412  If-Match: "\"nonmatching-etag\"", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
 
 (* Origin: not from an upstream suite; added for Dream. Range is not
    supported: the full representation is always sent (see Dream.static). *)

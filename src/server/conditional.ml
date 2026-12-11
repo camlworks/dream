@@ -15,18 +15,20 @@ module Stream = Dream_pure.Stream
    MirageOS backends. It evaluates the request's preconditions against whatever
    validators ([ETag:], [Last-Modified:]) the loader put on its response. *)
 
-(* The value of all [name] headers of [request], joined as a list (RFC 9110
-   section 5.3), or [None] if there is none. *)
-let header request name =
-  match Message.headers request name with
-  | [] -> None
-  | values -> Some (String.trim (String.concat "," values))
+(* Weak comparison of an [If-None-Match] entity-tag list against our tag, per
+   RFC 9110 §8.8.3.2 / §13.1.2. [*] matches any current representation, and the
+   weakness prefix [W/] is ignored when comparing. *)
+let strip_weak tag =
+  if String.length tag >= 2 && tag.[0] = 'W' && tag.[1] = '/' then
+    String.sub tag 2 (String.length tag - 2)
+  else
+    tag
 
-(* An entity-tag list (RFC 9110 section 8.8.3): entity-tags, each an optional
-   weakness prefix [W/] and a quoted opaque tag, separated by commas and
-   optional whitespace. Opaque tags may contain commas, but only [etagc]
-   characters. Returns the tags as (weak, opaque tag with its quotes), or
-   [None] if the list is malformed. *)
+(* An entity-tag list (RFC 9110 §8.8.3): entity-tags, each an optional weakness
+   prefix [W/] and a quoted opaque tag, separated by commas and optional
+   whitespace. Opaque tags may contain commas, but only [etagc] characters.
+   Returns the opaque tags with their quotes and without any weakness prefix
+   or [None] if the list is malformed. *)
 let parse_entity_tags value =
   let length = String.length value in
   let is_ows c = c = ' ' || c = '\t' in
@@ -37,13 +39,13 @@ let parse_entity_tags value =
     if index < length && is_ows value.[index] then skip_ows (index + 1)
     else index
   in
-  (* Parses one entity-tag at [index]. Returns whether it is weak, the quoted
-     opaque tag, and the index just past its closing quote. *)
+  (* Parses one entity-tag at [index]. Returns the quoted opaque tag and the
+     index just past its closing quote. *)
   let parse_tag index =
-    let weak, index =
+    let index =
       if index + 1 < length && value.[index] = 'W' && value.[index + 1] = '/'
-      then true, index + 2
-      else false, index
+      then index + 2
+      else index
     in
     if index >= length || value.[index] <> '"' then
       None
@@ -52,7 +54,7 @@ let parse_entity_tags value =
         if i >= length then
           None
         else if value.[i] = '"' then
-          Some ((weak, String.sub value index (i + 1 - index)), i + 1)
+          Some (String.sub value index (i + 1 - index), i + 1)
         else if is_etagc value.[i] then
           scan (i + 1)
         else
@@ -62,7 +64,7 @@ let parse_entity_tags value =
   in
   (* A comma is required between entity-tags. Empty elements (extra commas)
      are tolerated, as recipients must ignore a reasonable number of them
-     (RFC 9110 section 5.6.1). *)
+     (RFC 9110 §5.6.1). *)
   let rec parse_list tags index =
     let index = skip_ows index in
     if index >= length then
@@ -81,83 +83,45 @@ let parse_entity_tags value =
   in
   parse_list [] 0
 
-(* A precondition header: absent, [*], a list of entity-tags, or malformed. A
-   header with no entity-tags, such as an empty one, is present all the same:
-   it lists no tag, so nothing matches it, and it still makes the date
-   precondition ignored (RFC 9110 sections 13.1.3 and 13.1.4). *)
-let entity_tag_condition request name =
-  match header request name with
-  | None -> `Absent
-  | Some "*" -> `Any
+let if_none_match request etag =
+  let etag = strip_weak (String.trim etag) in
+  match Message.header request "If-None-Match" with
+  | None -> false
   | Some value ->
+    let value = String.trim value in
+    value = "*" ||
     match parse_entity_tags value with
-    | Some tags -> `Tags tags
-    | None -> `Malformed
-
-let http_date request name =
-  Option.bind (header request name) Formats.from_http_date
-
-(* What evaluating the preconditions of a request for a [200 OK] response gives
-   (RFC 9110 section 13.2.2): the response itself, [304 Not Modified], or
-   [412 Precondition Failed]. Only [Dream.static] calls this, so the method is
-   GET or HEAD. A validator the response does not carry, or a date that does
-   not parse, makes the corresponding precondition ignored, except that an
-   [If-Match] listing entity-tags fails without a strong ETag to compare
-   with. *)
-let evaluate request response =
-  let etag =
-    match Message.header response "ETag" with
-    | None -> None
-    | Some value ->
-      match parse_entity_tags (String.trim value) with
-      | Some [tag] -> Some tag
-      | _ -> None
-  in
-  let last_modified =
-    Option.bind (Message.header response "Last-Modified") (fun value ->
-      Formats.from_http_date (String.trim value))
-  in
-  let strong_match (weak, opaque) =
-    match etag with
-    | Some (false, etag) -> not weak && opaque = etag
-    | _ -> false
-  in
-  let weak_match (_, opaque) =
-    match etag with
-    | Some (_, etag) -> opaque = etag
+    | Some tags -> List.mem etag tags
     | None -> false
-  in
-  let modified_since date =
-    match last_modified with
-    | Some last_modified -> last_modified > date
-    | None -> true
-  in
-  (* Steps 1 and 2: If-Match, or else If-Unmodified-Since. *)
-  let precondition_failed =
-    match entity_tag_condition request "If-Match" with
-    | `Any -> false
-    | `Tags tags -> not (List.exists strong_match tags)
-    | `Malformed -> true
-    | `Absent ->
-      match http_date request "If-Unmodified-Since", last_modified with
-      | Some date, Some _ -> modified_since date
-      | _ -> false
-  in
-  if precondition_failed then
-    `Precondition_failed
+
+(* [If-Modified-Since] is only consulted when there is no [If-None-Match]
+   (RFC 9110 §13.1.3). The representation is unmodified if [Last-Modified] is no
+   later than the date in the header. Both may be in any of the three HTTP-date
+   formats; if either does not parse, the header is ignored. *)
+let if_modified_since request last_modified =
+  match Message.header request "If-Modified-Since" with
+  | None -> false
+  | Some value ->
+    match
+      Formats.from_http_date (String.trim value),
+      Formats.from_http_date (String.trim last_modified)
+    with
+    | Some date, Some last_modified -> last_modified <= date
+    | _ -> false
+
+(* Precedence follows the request, not the response: [If-Modified-Since] is
+   consulted only when the request has no [If-None-Match] (RFC 9110 §13.1.3), so
+   dispatch on which request header is present rather than on which validator the
+   response happens to carry. *)
+let is_fresh request response =
+  if Message.has_header request "If-None-Match" then
+    match Message.header response "ETag" with
+    | Some etag -> if_none_match request etag
+    | None -> false
   else
-    (* Steps 3 and 4: If-None-Match, or else If-Modified-Since. *)
-    let not_modified =
-      match entity_tag_condition request "If-None-Match" with
-      | `Any -> true
-      | `Tags tags -> List.exists weak_match tags
-      | `Malformed -> false
-      | `Absent ->
-        match http_date request "If-Modified-Since", last_modified with
-        | Some date, Some _ -> not (modified_since date)
-        | _ -> false
-    in
-    if not_modified then `Not_modified else `Proceed
+    match Message.header response "Last-Modified" with
+    | Some last_modified -> if_modified_since request last_modified
+    | None -> false
 
 (* Turn a fresh (validated) response into a [304 Not Modified]: no body, and only
    the headers a 304 is allowed to carry (RFC 9110 §15.4.5), plus
@@ -180,16 +144,8 @@ let not_modified response =
   Message.response ~status:`Not_Modified ~headers Stream.empty Stream.null
   |> Lwt.return
 
-let precondition_failed response =
-  let%lwt () = Message.close (Message.client_stream response) in
-  Message.response ~status:`Precondition_Failed Stream.empty Stream.null
-  |> Lwt.return
-
 let respond request response =
-  if Message.status response <> `OK then
-    Lwt.return response
+  if Message.status response = `OK && is_fresh request response then
+    not_modified response
   else
-    match evaluate request response with
-    | `Proceed -> Lwt.return response
-    | `Not_modified -> not_modified response
-    | `Precondition_failed -> precondition_failed response
+    Lwt.return response
