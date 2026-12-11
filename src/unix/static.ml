@@ -47,7 +47,7 @@ let etag content =
    send, serve-static and actix hide dotfiles by default; Plug and Starlette
    serve them; Starlette's code refuses symlinks that leave the root. Options:
    keep and document, add ~dotfiles and ~follow_symlinks options, or change the
-   defaults. *)
+   defaults. Issue #505. *)
 let from_filesystem local_root path _ =
   let file = Filename.concat local_root path in
   Lwt.catch
@@ -110,7 +110,7 @@ let static ?(loader = from_filesystem) local_root = fun request ->
   let method_ = Message.method_ request in
   (* Decision needed (test/expect/server/static_imported.ml, serve-static,
      actix, Plug): other methods get 404 rather than 405 with an Allow header.
-     See the same question in src/server/router.ml. *)
+     See the same question in src/server/router.ml. Issue #504. *)
   if not (Method.methods_equal method_ `GET
           || Method.methods_equal method_ `HEAD) then
     Message.response ~status:`Not_Found Stream.empty Stream.null

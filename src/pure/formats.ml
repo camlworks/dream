@@ -491,7 +491,7 @@ let split_origin_form string =
      [Dream.static] rejects such paths itself; other "**" handlers do not.
      Options: redirect to the cleaned path (Go), answer 400 (Plug, send,
      actix), or leave it to handlers and document it. Interacts with
-     [Dream.trailing_slash]. *)
+     [Dream.trailing_slash]. Issue #503. *)
   let path =
     String.split_on_char '/' path
     |> List.map (fun segment ->

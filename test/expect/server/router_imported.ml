@@ -260,7 +260,10 @@ let%expect_test _ =
     "/%2562"                         -> /%62
     "/%257B/%257D"                   -> /%7B/%7D |}]
   (* Upstream (Go 1.22+): the first group matches its patterns, and the second
-     does not. In Go 1.21, patterns were not unescaped. *)
+     does not. In Go 1.21, patterns were not unescaped. No action: route
+     literals are written decoded (see Dream.router), so "/%62" is the literal
+     path "/%62", which the request "/%2562" decodes to. Decoding patterns would
+     give a literal '%', as in "/100%", a second meaning. *)
 
 (* Origin: Go request_test.go, TestPathValueAndPattern (L1550-L1588). *)
 let%expect_test _ =
