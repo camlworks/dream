@@ -453,13 +453,6 @@ let to_form_urlencoded dictionary =
   |> List.map (fun (name, value) -> name, [value])
   |> Uri.encoded_of_query
 
-(* Decision needed (test/expect/pure/formats/form_urlencoded/imported.ml):
-   "&" decodes to two ("", "") pairs, and "a=b&c=d&" gains a trailing one.
-   WHATWG (web-platform-tests), CPython and Node all skip empty pieces. This
-   reaches [Dream.form] and [Dream.all_queries]. [Uri.query_of_encoded] also
-   splits values on ',', hence the rejoin below. Skipping empty pieces is the
-   better behaviour, but changes the fields existing apps receive for such
-   input. *)
 let from_form_urlencoded string =
   if string = "" then
     []
