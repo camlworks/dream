@@ -1,6 +1,6 @@
 # 2.0.0
 
-Dream 2.0 adds security hardening, request body limits, caching validators and conditional requests for static files, a trailing-slash middleware, and automatic `HEAD` handling. It also changes some defaults and observable behavior.
+Dream 2.0 adds request body limits, caching validators and conditional requests for static files, a trailing-slash middleware, and automatic `HEAD` handling. It also changes some defaults and observable behavior.
 
 ### Changes and improvements
 - **Breaking:** `Dream.run` and `Dream.serve` enforce a 10 MiB request body limit by default. Pass a larger `~max_body_size`, or `~max_body_size:max_int` to disable it. The limit is implemented by `Dream.body_size_limit`, which is also available as middleware (#456, #461).
@@ -19,6 +19,17 @@ Dream 2.0 adds security hardening, request body limits, caching validators and c
 - Improve performance when using EML templates (#397).
 - `Dream.split_target` gives `/` for an absolute-form target with an empty path, such as `http://h`, and `""` for an authority-form target, such as `www.example.com:80`, which has no path (#479).
 
+### Packaging, docs, and CI
+- **Breaking:** Require OCaml >= 4.13 (#459) and Dune >= 3.22 for the new cram tests (#396).
+- Clean up dependencies, dropping `cstruct` (#445) and `emile` (#450) and build the GraphiQL page without `Str` (#446).
+- Remove ReScript example as ReScript 12 no longer supports `.ml` files (#447).
+- Add a cram test suite covering the examples (#396, #442, #469), expect tests (#485, #493), and comparative tests imported from other HTTP implementations' test suites (#478).
+- Clean up CI (#457, #426, #458).
+
+# 1.0.1
+
+Dream 1.0.1 adds security hardening.
+
 ### Security fixes
 - Parse `Cookie:` pairs at the first `=`, so values containing `=` are kept, and return cookies in header order (#476, #477).
 - Validate `Set-Cookie` fields: reject empty cookie names, and check names, values, `Domain`, `Path`, `Expires`, `Max-Age`, the 4096-byte limit, `SameSite=None` without `Secure`, and the cookie name prefixes. Support the `__Http-` and `__Host-Http-` prefixes (#490, #495).
@@ -29,13 +40,6 @@ Dream 2.0 adds security hardening, request body limits, caching validators and c
 - Stop `Dream.from_form_urlencoded` from modifying its argument, which made `Dream.form` corrupt the cached request body on OCaml 5.5 (#488).
 - Keep `associated_data` when falling back to an old secret during decryption, so key rotation no longer invalidates cookies, sessions, and CSRF tokens (#448).
 - Keep all path components of a request target that begins with `//`, instead of letting `Uri` read the first component as a host and drop it (#449).
-
-### Packaging, docs, and CI
-- **Breaking:** Require OCaml >= 4.13 (#459) and Dune >= 3.22 for the new cram tests (#396).
-- Clean up dependencies, dropping `cstruct` (#445) and `emile` (#450) and build the GraphiQL page without `Str` (#446).
-- Remove ReScript example as ReScript 12 no longer supports `.ml` files (#447).
-- Add a cram test suite covering the examples (#396, #442, #469), expect tests (#485, #493), and comparative tests imported from other HTTP implementations' test suites (#478).
-- Clean up CI (#457, #426, #458).
 
 # 1.0.0
 
