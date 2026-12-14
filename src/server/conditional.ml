@@ -19,7 +19,7 @@ module Stream = Dream_pure.Stream
    RFC 9110 §8.8.3.2 / §13.1.2. [*] matches any current representation, and the
    weakness prefix [W/] is ignored when comparing. *)
 let strip_weak tag =
-  if String.length tag >= 2 && tag.[0] = 'W' && tag.[1] = '/' then
+  if String.starts_with ~prefix:"W/" tag then
     String.sub tag 2 (String.length tag - 2)
   else
     tag

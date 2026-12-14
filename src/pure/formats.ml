@@ -148,18 +148,6 @@ let from_http_date string =
 
 
 
-let starts_with ~prefix string =
-  let prefix_length = String.length prefix in
-  String.length string >= prefix_length
-  && String.sub string 0 prefix_length = prefix
-
-let for_all predicate string =
-  let length = String.length string in
-  let rec loop index =
-    index = length || (predicate string.[index] && loop (index + 1))
-  in
-  loop 0
-
 (* RFC 9110 §5.6.2 token. *)
 let is_token_character = function
   | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_'
@@ -183,12 +171,12 @@ let is_ows = function
 let validate_header_name name =
   if name = "" then
     invalid_arg "Dream: empty header name";
-  if not (for_all is_token_character name) then
+  if not (String.for_all is_token_character name) then
     invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
 
 let validate_header_value value =
   let length = String.length value in
-  if not (for_all is_header_value_character value)
+  if not (String.for_all is_header_value_character value)
     || (length > 0 && (is_ows value.[0] || is_ows value.[length - 1]))
   then
     invalid_arg (Printf.sprintf "Dream: invalid header value %S" value)
@@ -211,7 +199,7 @@ let request_pseudo_header_names =
   [":method"; ":scheme"; ":authority"; ":path"; ":protocol"]
 
 let validate_request_header_name name =
-  if String.length name > 0 && name.[0] = ':' then begin
+  if String.starts_with ~prefix:":" name then begin
     if not (List.mem name request_pseudo_header_names) then
       invalid_arg (Printf.sprintf "Dream: invalid header name %S" name)
   end
@@ -240,7 +228,7 @@ let is_cookie_octet = function
 let validate_name name =
   if name = "" then
     invalid_arg "Dream.to_set_cookie: empty cookie name";
-  if not (for_all is_token_character name) then
+  if not (String.for_all is_token_character name) then
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie name %S" name)
 
@@ -250,7 +238,7 @@ let validate_value value =
   let content =
     if is_quoted then String.sub value 1 (length - 2) else value
   in
-  if not (for_all is_cookie_octet content) then
+  if not (String.for_all is_cookie_octet content) then
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie value %S" value)
 
@@ -259,7 +247,7 @@ let validate_value value =
    and normalize it away, so that the emitted header stays within the
    server-side grammar. *)
 let normalize_domain domain =
-  if String.length domain > 0 && domain.[0] = '.' then
+  if String.starts_with ~prefix:"." domain then
     String.sub domain 1 (String.length domain - 1)
   else
     domain
@@ -273,7 +261,7 @@ let validate_domain domain =
     let length = String.length label in
     length > 0 && length <= 63
     && label.[0] <> '-' && label.[length - 1] <> '-'
-    && for_all (function
+    && String.for_all (function
       | '0' .. '9' | 'A' .. 'Z' | 'a' .. 'z' | '-' -> true
       | _ -> false) label
   in
@@ -291,7 +279,7 @@ let is_av_octet = function
   | _ -> false
 
 let validate_path path =
-  if String.length path > 1024 || not (for_all is_av_octet path) then
+  if String.length path > 1024 || not (String.for_all is_av_octet path) then
     invalid_arg (Printf.sprintf
       "Dream.to_set_cookie: invalid cookie path %S" path)
 
@@ -299,23 +287,23 @@ let validate_prefix name ~secure ~http_only ~domain ~path =
   (* User agents match cookie name prefixes case-insensitively (RFC 10025
      §5.4), so validate them the same way here. *)
   let name = String.lowercase_ascii name in
-  if starts_with ~prefix:"__host-http-" name
+  if String.starts_with ~prefix:"__host-http-" name
     && not (secure && http_only && domain = None && path = Some "/")
   then
     invalid_arg
       ("Dream.to_set_cookie: __Host-Http- cookie requires Secure, HttpOnly, "
        ^ "Path=/, and no Domain");
-  if starts_with ~prefix:"__http-" name && not (secure && http_only) then
+  if String.starts_with ~prefix:"__http-" name && not (secure && http_only) then
     invalid_arg
       ("Dream.to_set_cookie: __Http- cookie requires the Secure and HttpOnly "
        ^ "attributes");
-  if starts_with ~prefix:"__host-" name
+  if String.starts_with ~prefix:"__host-" name
     && not (secure && domain = None && path = Some "/")
   then
     invalid_arg
       ("Dream.to_set_cookie: __Host- cookie requires Secure, Path=/, "
        ^ "and no Domain");
-  if starts_with ~prefix:"__secure-" name && not secure then
+  if String.starts_with ~prefix:"__secure-" name && not secure then
     invalid_arg
       "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
 
@@ -506,14 +494,14 @@ let is_authority_form string =
   | None | Some 0 -> false
   | Some i ->
     let port = String.sub string (i + 1) (String.length string - i - 1) in
-    port <> "" && for_all is_digit port
+    port <> "" && String.for_all is_digit port
 
 let split_target string =
   (* Origin-form targets (the common case) begin with '/', and they are the only
      form affected by the leading-"//" bug (issue #248). Absolute-form and
      asterisk-form go to [Uri.of_string]. The authority-form is checked first,
      because Uri reads "host:port" as a scheme and a path. *)
-  if String.length string > 0 && string.[0] = '/' then
+  if String.starts_with ~prefix:"/" string then
     split_origin_form string
   else
     (* The authority-form (RFC 9112 section 3.2.3), used only with CONNECT, is

@@ -108,7 +108,7 @@ VERSION := $(shell git describe --abbrev=0)
 RELEASE := dream-$(VERSION)
 FILES := \
   src dream.opam dream-httpaf.opam dream-pure.opam dream-mirage.opam \
-	dune-project LICENSE.md README.md
+	dune-project CHANGES.md LICENSE.md README.md
 
 .PHONY : release
 release : clean

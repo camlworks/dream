@@ -23,8 +23,7 @@ module Message = Dream_pure.Message
    What is this about? *)
 let all_cookies request =
   Message.headers request "Cookie"
-  |> List.map Formats.from_cookie
-  |> List.flatten
+  |> List.concat_map Formats.from_cookie
 
 let infer_cookie_prefix prefix domain path secure =
   match prefix, domain, path, secure with
