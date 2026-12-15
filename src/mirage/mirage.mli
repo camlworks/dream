@@ -1585,9 +1585,10 @@ module Make
       is discarded.
 
       {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
-      ignores them gets the whole file sent: [200 OK], or [304 Not Modified]
-      as above. A loader may answer a range itself; its response is passed
-      through unchanged, apart from the [Content-Type:] header that
+      ignores them gets the whole file sent: [200 OK], unless a precondition
+      above gives [304 Not Modified] or [412 Precondition Failed]. A loader may
+      answer a range itself; its response is passed through unchanged, apart
+      from the [Content-Type:] header that
       {!Dream.static} adds when the loader left it out. *)
 
   val mime_lookup : string -> (string * string) list

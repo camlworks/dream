@@ -1678,9 +1678,10 @@ val static :
 
     {!Dream.static} and {!Dream.from_filesystem} do not support range
     requests. They ignore [Range:] and [If-Range:] and send the whole file:
-    [200 OK], unless a precondition above gives [304 Not Modified]. A custom
-    loader sees the request and may answer a range itself; its response is
-    passed through unchanged, apart from the [Content-Type:] header that
+    [200 OK], unless a precondition above gives [304 Not Modified] or
+    [412 Precondition Failed]. A custom loader sees the request and may answer
+    a range itself; its response is passed through unchanged, apart from the
+    [Content-Type:] header that
     {!Dream.static} adds when the loader left it out. *)
 
 val from_filesystem : string -> string -> handler
