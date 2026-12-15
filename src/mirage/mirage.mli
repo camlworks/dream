@@ -1573,13 +1573,8 @@ module Make
         [If-Modified-Since:] date no earlier than [Last-Modified:], gives
         [304 Not Modified] with no body.
 
-      Entity-tags are quoted strings, which may contain commas. A
-      precondition whose validator the response lacks, or whose date does not
-      parse, is ignored, except that an [If-Match:] listing entity-tags fails
-      without a strong [ETag:]. An [If-Match:] that is not a list of
-      entity-tags fails, and an [If-None-Match:] that is not one matches
-      nothing. A loader opts into this handling simply by setting those
-      headers.
+      Entity-tags are quoted strings, which may contain commas. A loader opts
+      into this handling simply by setting those headers.
 
       {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
       [404 Not Found]. The loader runs for both. For [`HEAD], its response body
