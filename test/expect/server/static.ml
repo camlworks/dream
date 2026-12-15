@@ -378,6 +378,39 @@ let%expect_test _ =
     412  If-Match: "foo"
     412  If-Match: "\"foo\"" |}]
 
+(* Repeated precondition
+   fields are joined as comma-separated lists (RFC 9110 §5.3): repeated
+   If-Match and If-None-Match fields combine into one list. Repeated date fields
+   become a list and are ignored (RFC 9110 §13.1.3, §13.1.4). *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", "\"bar\""; "If-Match", "\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "\"bar\""; "If-None-Match", "\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:59 GMT";
+     "If-Unmodified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Modified-Since", lm0; "If-Modified-Since", lm0];
+  [%expect {|
+    200  If-Match: "\"bar\"", If-Match: "\"foo\""
+    304  If-None-Match: "\"bar\"", If-None-Match: "\"foo\""
+    200  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:59 GMT", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
+(* If-Match requires a
+   strong ETag on both sides, so a weak response ETag cannot match even an
+   identical strong tag, and a weak request tag cannot match a strong response
+   ETag. [*] still succeeds without any ETag. *)
+let%expect_test _ =
+  conditional ~etag:"W/\"A\"" ~last_modified:lm0 ["If-Match", "\"A\""];
+  conditional ~etag:"\"A\"" ~last_modified:lm0 ["If-Match", "W/\"A\""];
+  conditional ~last_modified:lm0 ["If-Match", "*"];
+  [%expect {|
+    412  If-Match: "\"A\""
+    412  If-Match: "W/\"A\""
+    200  If-Match: "*" |}]
+
 (* Dream.from_filesystem, in a temporary directory. *)
 
 let with_temp_root f =
