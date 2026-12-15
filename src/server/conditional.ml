@@ -7,6 +7,7 @@
 
 module Formats = Dream_pure.Formats
 module Message = Dream_pure.Message
+module Status = Dream_pure.Status
 module Stream = Dream_pure.Stream
 
 
@@ -191,7 +192,7 @@ let precondition_failed response =
   |> Lwt.return
 
 let respond request response =
-  if Message.status response <> `OK then
+  if not (Status.is_successful (Message.status response)) then
     Lwt.return response
   else
     match evaluate request response with

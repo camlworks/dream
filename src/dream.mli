@@ -1653,9 +1653,9 @@ val static :
     {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
     [w-one-binary]} for a loader that serves files from memory instead.
 
-    If the loader's response carries an [ETag:] or [Last-Modified:] header (as
-    {!Dream.from_filesystem} does), {!Dream.static} evaluates the request's
-    preconditions in the order of
+    If the loader's response is successful and carries an [ETag:] or
+    [Last-Modified:] header (as {!Dream.from_filesystem} does), {!Dream.static}
+    evaluates the request's preconditions in the order of
     {{:https://www.rfc-editor.org/rfc/rfc9110#section-13.2.2} RFC 9110
     §13.2.2}:
 

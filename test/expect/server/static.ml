@@ -135,13 +135,13 @@ let%expect_test _ =
 
 (* Conditional requests against a loader that answers with fixed validators. *)
 
-let validator_loader headers _local_root _path _request =
+let validator_loader ?(status = `OK) headers _local_root _path _request =
   Message.response
-    ~headers:(("Content-Type", "text/plain")::headers)
+    ~status ~headers:(("Content-Type", "text/plain")::headers)
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ?etag ~last_modified headers =
+let conditional ?(status = `OK) ?etag ~last_modified headers =
   let validators =
     (match etag with None -> [] | Some e -> ["ETag", e]) @
     ["Last-Modified", last_modified]
@@ -149,7 +149,7 @@ let conditional ?etag ~last_modified headers =
   let app =
     Dream.router [
       Dream.get "/static/**"
-        (Dream.static ~loader:(validator_loader validators) "www");
+        (Dream.static ~loader:(validator_loader ~status validators) "www");
     ]
   in
   let response =
@@ -410,6 +410,23 @@ let%expect_test _ =
     412  If-Match: "\"A\""
     412  If-Match: "W/\"A\""
     200  If-Match: "*" |}]
+
+(* Preconditions apply to
+   any successful loader response, not just 200 OK (RFC 9110 §13.2.1). *)
+let%expect_test _ =
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Match", "\"B\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Match", "\"A\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-None-Match", "\"A\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:59 GMT"];
+  [%expect {|
+    412  If-Match: "\"B\""
+    206  If-Match: "\"A\""
+    304  If-None-Match: "\"A\""
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:59 GMT" |}]
 
 (* Dream.from_filesystem, in a temporary directory. *)
 
