@@ -135,13 +135,13 @@ let%expect_test _ =
 
 (* Conditional requests against a loader that answers with fixed validators. *)
 
-let validator_loader headers _local_root _path _request =
+let validator_loader ?(status = `OK) headers _local_root _path _request =
   Message.response
-    ~headers:(("Content-Type", "text/plain")::headers)
+    ~status ~headers:(("Content-Type", "text/plain")::headers)
     (Stream.string "body") Stream.null
   |> Lwt.return
 
-let conditional ?etag ~last_modified headers =
+let conditional ?(status = `OK) ?etag ~last_modified headers =
   let validators =
     (match etag with None -> [] | Some e -> ["ETag", e]) @
     ["Last-Modified", last_modified]
@@ -149,7 +149,7 @@ let conditional ?etag ~last_modified headers =
   let app =
     Dream.router [
       Dream.get "/static/**"
-        (Dream.static ~loader:(validator_loader validators) "www");
+        (Dream.static ~loader:(validator_loader ~status validators) "www");
     ]
   in
   let response =
@@ -297,6 +297,136 @@ let%expect_test _ =
     200  If-None-Match: "\"a b\""
     200  If-None-Match: "\"a\tb\"" |}]
 
+
+(* If-Match and If-Unmodified-Since. *)
+
+(* A failing If-Match yields a 412 with no body, and closes the loader's
+   body. *)
+let%expect_test _ =
+  run ~headers:["If-Match", "\"stale\""] ();
+  [%expect {|
+    412
+    body closed: true |}]
+
+(* Origin: Go src/net/http/fs_test.go, testServeContent (L943):
+   ifmatch_matches, ifmatch_star, ifmatch_failed, ifmatch_fails_on_weak_etag,
+   if_unmodified_since_true and if_unmodified_since_false (L1138-L1190), at
+   https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http/fs_test.go#L1138-L1190 *)
+let%expect_test _ =
+  conditional ~etag:"\"A\"" ~last_modified:lm0 ["If-Match", "\"Z\", \"A\""];
+  conditional ~etag:"\"A\"" ~last_modified:lm0 ["If-Match", "*"];
+  conditional ~etag:"\"A\"" ~last_modified:lm0 ["If-Match", "\"B\""];
+  conditional ~etag:"W/\"A\"" ~last_modified:lm0 ["If-Match", "W/\"A\""];
+  conditional ~last_modified:lm0 ["If-Unmodified-Since", lm0];
+  conditional ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:58 GMT"];
+  [%expect {|
+    200  If-Match: "\"Z\", \"A\""
+    200  If-Match: "*"
+    412  If-Match: "\"B\""
+    412  If-Match: "W/\"A\""
+    200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:58 GMT" |}]
+
+(* Origin: pillarjs/send test/send.js, "where If-Match is set" (L471-L503) and
+   "where If-Unmodified-Since is set" (L560-L592), at
+   https://github.com/pillarjs/send/blob/4d246b3429f3ea44bb3a3193ef30d4497400f8ef/test/send.js#L471-L592
+   An unparseable If-Unmodified-Since is ignored. *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0 ["If-Match", "*"];
+  conditional ~etag:"\"baz\"" ~last_modified:lm0
+    ["If-Match", "\"foo\",, \"bar\" ,"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", "\"foo\", \"bar\", \"foo\""];
+  conditional ~last_modified:lm0 ["If-Unmodified-Since", lm0];
+  conditional ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:00 GMT"];
+  conditional ~last_modified:lm0 ["If-Unmodified-Since", "foo"];
+  [%expect {|
+    200  If-Match: "*"
+    412  If-Match: "\"foo\",, \"bar\" ,"
+    200  If-Match: "\"foo\", \"bar\", \"foo\""
+    200  If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:00 GMT"
+    200  If-Unmodified-Since: "foo" |}]
+
+(* Origin: actix-files src/lib.rs, test_if_match_overrides_if_unmodified_since
+   (L250) and test_if_match_failure_with_if_unmodified_since (L264), at
+   https://github.com/actix/actix-web/blob/98f5b221eafd2095b6d3f3c45bab7d962f00838f/actix-files/src/lib.rs#L250-L276
+   If-Match takes precedence over If-Unmodified-Since. *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", "\"foo\"";
+     "If-Unmodified-Since", "Thu, 01 Jan 1970 00:00:00 GMT"];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", "\"nonmatching-etag\""; "If-Unmodified-Since", lm0];
+  [%expect {|
+    200  If-Match: "\"foo\"", If-Unmodified-Since: "Thu, 01 Jan 1970 00:00:00 GMT"
+    412  If-Match: "\"nonmatching-etag\"", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
+(* Origin: not from an upstream suite; added for Dream. An If-Match with no
+   entity-tags, with a matching If-Unmodified-Since, then an If-Match that is
+   not a list of entity-tags, and an If-Match listing a tag when the response
+   has no ETag. *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", ""; "If-Unmodified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0 ["If-Match", "foo"];
+  conditional ~last_modified:lm0 ["If-Match", "\"foo\""];
+  [%expect {|
+    412  If-Match: "", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    412  If-Match: "foo"
+    412  If-Match: "\"foo\"" |}]
+
+(* Repeated precondition
+   fields are joined as comma-separated lists (RFC 9110 §5.3): repeated
+   If-Match and If-None-Match fields combine into one list. Repeated date fields
+   become a list and are ignored (RFC 9110 §13.1.3, §13.1.4). *)
+let%expect_test _ =
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Match", "\"bar\""; "If-Match", "\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-None-Match", "\"bar\""; "If-None-Match", "\"foo\""];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:59 GMT";
+     "If-Unmodified-Since", lm0];
+  conditional ~etag:"\"foo\"" ~last_modified:lm0
+    ["If-Modified-Since", lm0; "If-Modified-Since", lm0];
+  [%expect {|
+    200  If-Match: "\"bar\"", If-Match: "\"foo\""
+    304  If-None-Match: "\"bar\"", If-None-Match: "\"foo\""
+    200  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:59 GMT", If-Unmodified-Since: "Sat, 01 Jan 2000 00:00:00 GMT"
+    200  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT", If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+
+(* If-Match requires a
+   strong ETag on both sides, so a weak response ETag cannot match even an
+   identical strong tag, and a weak request tag cannot match a strong response
+   ETag. [*] still succeeds without any ETag. *)
+let%expect_test _ =
+  conditional ~etag:"W/\"A\"" ~last_modified:lm0 ["If-Match", "\"A\""];
+  conditional ~etag:"\"A\"" ~last_modified:lm0 ["If-Match", "W/\"A\""];
+  conditional ~last_modified:lm0 ["If-Match", "*"];
+  [%expect {|
+    412  If-Match: "\"A\""
+    412  If-Match: "W/\"A\""
+    200  If-Match: "*" |}]
+
+(* Preconditions apply to
+   any successful loader response, not just 200 OK (RFC 9110 §13.2.1). *)
+let%expect_test _ =
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Match", "\"B\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Match", "\"A\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-None-Match", "\"A\""];
+  conditional ~status:`Partial_Content ~etag:"\"A\"" ~last_modified:lm0
+    ["If-Unmodified-Since", "Fri, 31 Dec 1999 23:59:59 GMT"];
+  [%expect {|
+    412  If-Match: "\"B\""
+    206  If-Match: "\"A\""
+    304  If-None-Match: "\"A\""
+    412  If-Unmodified-Since: "Fri, 31 Dec 1999 23:59:59 GMT" |}]
 
 (* Dream.from_filesystem, in a temporary directory. *)
 

@@ -1561,26 +1561,30 @@ module Make
       {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
       [w-one-binary]} for one that serves files from memory.
 
-      If the loader's response carries an [ETag:] or [Last-Modified:] header,
-      {!Dream.static} performs conditional-request handling: a request with a
-      matching [If-None-Match:] (or, in its absence, an [If-Modified-Since:]
-      date no earlier than [Last-Modified:]) is answered with
-      [304 Not Modified] and no body. [If-None-Match:] is compared weakly and
-      takes precedence over [If-Modified-Since:], per
-      {{:https://www.rfc-editor.org/rfc/rfc9110#section-13.1} RFC 9110 §13.1}.
-      A date that does not parse is ignored. Entity-tags are quoted strings,
-      which may contain commas; an [If-None-Match:] that is not a list of them
-      matches nothing. A loader opts into this handling simply by setting those
-      headers.
+      If the loader's response is successful and carries an [ETag:] or
+      [Last-Modified:] header, {!Dream.static} evaluates the request's
+      preconditions in the order of
+      {{:https://www.rfc-editor.org/rfc/rfc9110#section-13.2.2} RFC 9110
+      §13.2.2}:
+
+      - A failing [If-Match:] (compared strongly), or, in its absence, a
+        failing [If-Unmodified-Since:], gives [412 Precondition Failed].
+      - A matching [If-None-Match:] (compared weakly), or, in its absence, an
+        [If-Modified-Since:] date no earlier than [Last-Modified:], gives
+        [304 Not Modified] with no body.
+
+      Entity-tags are quoted strings, which may contain commas. A loader opts
+      into this handling simply by setting those headers.
 
       {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
       [404 Not Found]. The loader runs for both. For [`HEAD], its response body
       is discarded.
 
       {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
-      ignores them gets the whole file sent: [200 OK], or [304 Not Modified]
-      as above. A loader may answer a range itself; its response is passed
-      through unchanged, apart from the [Content-Type:] header that
+      ignores them gets the whole file sent: [200 OK], unless a precondition
+      above gives [304 Not Modified] or [412 Precondition Failed]. A loader may
+      answer a range itself; its response is passed through unchanged, apart
+      from the [Content-Type:] header that
       {!Dream.static} adds when the loader left it out. *)
 
   val mime_lookup : string -> (string * string) list
