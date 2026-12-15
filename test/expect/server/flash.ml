@@ -3,12 +3,7 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
-let () =
-  ignore Initialize.require
-
-
+let () = ignore Initialize.require
 
 let set_flash_cookie message =
   let request = Dream.request "" in
@@ -17,8 +12,8 @@ let set_flash_cookie message =
     Dream.add_flash_message request "Info" message;
     Lwt.return response
   in
-  Dream.test (Dream.flash handler) request
-  |> fun response -> Dream.header response "Set-Cookie"
+  Dream.test (Dream.flash handler) request |> fun response ->
+  Dream.header response "Set-Cookie"
 
 let show message =
   match set_flash_cookie message with

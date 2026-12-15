@@ -3,8 +3,6 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 let parse string =
   string
   |> Dream.from_cookie
@@ -18,13 +16,15 @@ let%expect_test _ =
   parse " a ";
   parse "a=b";
   parse " a = b ";
-  parse "a=\"b\""; (* TODO This appears to parse incorrectly w.r.t RFC. *)
+  parse "a=\"b\"";
+  (* TODO This appears to parse incorrectly w.r.t RFC. *)
   parse "a=b;c=d";
   parse "a=b; c=d";
   parse "a=b ; c=d";
   parse "a=b;c";
   parse "a;c=d";
-  [%expect {|
+  [%expect
+    {|
     []
     []
     []
@@ -37,8 +37,7 @@ let%expect_test _ =
     ["a"="b"]
     ["c"="d"] |}]
 
-let show =
-  Printf.printf "%S\n"
+let show = Printf.printf "%S\n"
 
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1): browsers may
    serialize them unpredictably (§5.8.3 step 6). See #489 and #476. *)
@@ -75,7 +74,8 @@ let%expect_test "cookie name and value validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "\"b");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b=");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "\x80");
-  [%expect {|
+  [%expect
+    {|
     "a=b"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     "a="
@@ -105,23 +105,24 @@ let%expect_test "valid expiration dates" =
   show @@ Dream.to_set_cookie "a" "b" ~expires:1616431310.;
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. -. day);
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. day);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 2. *. day);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 3. *. day);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 4. *. day);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 5. *. day);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 6. *. day);
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (2. *. day));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (3. *. day));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (4. *. day));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (5. *. day));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (6. *. day));
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. -. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. -. 2. *. month);
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. -. (2. *. month));
   show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 2. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 3. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 4. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 5. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 6. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 7. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 8. *. month);
-  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. 9. *. month);
-  [%expect {|
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (2. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (3. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (4. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (5. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (6. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (7. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (8. *. month));
+  show @@ Dream.to_set_cookie "a" "b" ~expires:(1616431310. +. (9. *. month));
+  [%expect
+    {|
     "a=b; Expires=Mon, 22 Mar 2021 16:41:50 GMT"
     "a=b; Expires=Sun, 21 Mar 2021 16:41:50 GMT"
     "a=b; Expires=Tue, 23 Mar 2021 16:41:50 GMT"
@@ -151,7 +152,8 @@ let%expect_test "expiration bounds" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:253370764800.);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:infinity);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~expires:neg_infinity);
-  [%expect {|
+  [%expect
+    {|
     Invalid_argument "Dream.to_set_cookie: invalid expiration date"
     "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
     "a=b; Expires=Mon, 01 Jan 1601 00:00:00 GMT"
@@ -172,13 +174,14 @@ let%expect_test "Max-Age validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:0.4);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:(-0.));
   show_or_exn (fun () ->
-    Dream.to_set_cookie "a" "b" ~max_age:0. ~expires:1616431310.);
+      Dream.to_set_cookie "a" "b" ~max_age:0. ~expires:1616431310.);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:nan);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:infinity);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:neg_infinity);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:34560001.);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~max_age:1e21);
-  [%expect {|
+  [%expect
+    {|
     "a=b; Max-Age=1"
     "a=b; Max-Age=42"
     "a=b; Max-Age=-1"
@@ -210,7 +213,8 @@ let%expect_test "Domain validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"a b.com");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"\xc3\xa9.com");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~domain:"..example.com");
-  [%expect {|
+  [%expect
+    {|
     "a=b; Domain=abc"
     "a=b; Domain=sub.example.com"
     "a=b; Domain=3com.example"
@@ -235,7 +239,8 @@ let%expect_test "Path validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/a\x00b");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/a\r\nb");
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~path:"/\xc3\xa9");
-  [%expect {|
+  [%expect
+    {|
     "a=b; Path=abc"
     "a=b; Path="
     "a=b; Path=/foo/bar"
@@ -259,8 +264,9 @@ let%expect_test "SameSite validation" =
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~same_site:`Lax);
   show_or_exn (fun () -> Dream.to_set_cookie "a" "b" ~same_site:`None);
   show_or_exn (fun () ->
-    Dream.to_set_cookie "a" "b" ~same_site:`None ~secure:true);
-  [%expect {|
+      Dream.to_set_cookie "a" "b" ~same_site:`None ~secure:true);
+  [%expect
+    {|
     "a=b; SameSite=Strict"
     "a=b; SameSite=Lax"
     Invalid_argument "Dream.to_set_cookie: SameSite=None requires the Secure attribute"
@@ -268,48 +274,45 @@ let%expect_test "SameSite validation" =
     |}]
 
 let%expect_test "cookie prefix validation" =
-  show_or_exn (fun () ->
-    Dream.to_set_cookie "__Secure-a" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "__Secure-a" "b" ~secure:true);
   show_or_exn (fun () -> Dream.to_set_cookie "__Secure-a" "b");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/");
+      Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/x");
+      Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/x");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/"
-      ~domain:"example.com");
+      Dream.to_set_cookie "__Host-a" "b" ~secure:true ~path:"/"
+        ~domain:"example.com");
+  show_or_exn (fun () -> Dream.to_set_cookie "__Host-a" "b" ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-a" "b" ~path:"/");
+      Dream.to_set_cookie "__Http-a" "b" ~secure:true ~http_only:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "__Http-a" "b" ~secure:true);
+  show_or_exn (fun () -> Dream.to_set_cookie "__Http-a" "b" ~http_only:true);
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Http-a" "b" ~secure:true ~http_only:true);
+      Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
+        ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Http-a" "b" ~secure:true);
+      Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Http-a" "b" ~http_only:true);
+      Dream.to_set_cookie "__Host-Http-a" "b" ~http_only:true ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
-      ~path:"/");
+      Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
+        ~path:"/x");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~path:"/");
+      Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
+        ~path:"/" ~domain:"example.com");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-Http-a" "b" ~http_only:true ~path:"/");
-  show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
-      ~path:"/x");
-  show_or_exn (fun () ->
-    Dream.to_set_cookie "__Host-Http-a" "b" ~secure:true ~http_only:true
-      ~path:"/" ~domain:"example.com");
-  show_or_exn (fun () ->
-    Dream.to_set_cookie "__HOST-a" "b" ~secure:true ~path:"/");
+      Dream.to_set_cookie "__HOST-a" "b" ~secure:true ~path:"/");
   show_or_exn (fun () -> Dream.to_set_cookie "__HOST-a" "b");
   show_or_exn (fun () -> Dream.to_set_cookie "__secure-a" "b");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
-      ~path:"/");
+      Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
+        ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
-      ~path:"/x");
-  [%expect {|
+      Dream.to_set_cookie "__HOST-HTTP-a" "b" ~secure:true ~http_only:true
+        ~path:"/x");
+  [%expect
+    {|
     "__Secure-a=b; Secure"
     Invalid_argument "Dream.to_set_cookie: __Secure- cookie requires the Secure attribute"
     "__Host-a=b; Path=/; Secure"
@@ -333,23 +336,22 @@ let%expect_test "cookie prefix validation" =
 
 let%expect_test "cookie field size limits" =
   let label length = String.make length 'a' in
+  show_invalid (fun () -> Dream.to_set_cookie (String.make 4095 'a') "b");
+  show_invalid (fun () -> Dream.to_set_cookie (String.make 4096 'a') "b");
   show_invalid (fun () ->
-    Dream.to_set_cookie (String.make 4095 'a') "b");
+      Dream.to_set_cookie "a" "b" ~path:(String.make 1024 '/'));
   show_invalid (fun () ->
-    Dream.to_set_cookie (String.make 4096 'a') "b");
+      Dream.to_set_cookie "a" "b" ~path:(String.make 1025 '/'));
   show_invalid (fun () ->
-    Dream.to_set_cookie "a" "b" ~path:(String.make 1024 '/'));
+      Dream.to_set_cookie "a" "b" ~domain:(label 64 ^ ".com"));
   show_invalid (fun () ->
-    Dream.to_set_cookie "a" "b" ~path:(String.make 1025 '/'));
+      Dream.to_set_cookie "a" "b"
+        ~domain:(String.concat "." [label 63; label 63; label 63; label 61]));
   show_invalid (fun () ->
-    Dream.to_set_cookie "a" "b" ~domain:(label 64 ^ ".com"));
-  show_invalid (fun () ->
-    Dream.to_set_cookie "a" "b"
-      ~domain:(String.concat "." [label 63; label 63; label 63; label 61]));
-  show_invalid (fun () ->
-    Dream.to_set_cookie "a" "b"
-      ~domain:(String.concat "." [label 63; label 63; label 63; label 62]));
-  [%expect {|
+      Dream.to_set_cookie "a" "b"
+        ~domain:(String.concat "." [label 63; label 63; label 63; label 62]));
+  [%expect
+    {|
     accepted
     Invalid_argument
     accepted
@@ -369,7 +371,8 @@ let%expect_test "cookie field size limits" =
 let%expect_test _ =
   parse "keebler=E=mc2";
   parse "foo=\"bar=123456789&name=Magic+Mouse\"";
-  [%expect {|
+  [%expect
+    {|
     ["keebler"="E=mc2"]
     ["foo"="\"bar=123456789&name=Magic+Mouse\""] |}]
 
@@ -379,7 +382,8 @@ let%expect_test _ =
   parse "tok=YWJj==";
   parse "a=b=c; d=e";
   Dream.to_set_cookie "key" "xxx=" |> parse;
-  [%expect {|
+  [%expect
+    {|
     ["tok"="YWJj=="]
     ["a"="b=c"; "d"="e"]
     ["key"="xxx="] |}]
@@ -405,7 +409,7 @@ let%expect_test _ =
 
 (* What Dream.cookie returns for [name] when the request carries [header]. *)
 let lookup header name =
-  let request = Dream.request ~headers:["Cookie", header] "" in
+  let request = Dream.request ~headers:[("Cookie", header)] "" in
   match Dream.cookie ~decrypt:false request name with
   | None -> print_endline "None"
   | Some value -> Printf.printf "Some %S\n" value
@@ -427,10 +431,11 @@ let%expect_test _ =
 let%expect_test _ =
   parse "first=IamTheFirst ; a=1; oops ; a=2 ;second = andMeTwo;";
   parse "spam=ham; duck=mallard; ; ";
-  [%expect {|
+  [%expect
+    {|
     ["first"="IamTheFirst"; "a"="1"; "a"="2"; "second"="andMeTwo"]
     ["spam"="ham"; "duck"="mallard"] |}]
-  (* Upstream (Werkzeug): "oops" is a cookie named "oops" with an empty value.
+(* Upstream (Werkzeug): "oops" is a cookie named "oops" with an empty value.
      No action: under RFC 10025 (§5.6, §5.8.3), a user agent sends a piece
      without '=' for a nameless cookie whose value is "oops". Dream drops it,
      as it drops every nameless cookie (see Dream.from_cookie). *)
