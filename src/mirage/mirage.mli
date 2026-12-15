@@ -1524,7 +1524,9 @@ module Make
       The root path [/] and the asterisk-form target [*] are never modified.
       The [`Drop] and [`Append] policies assume the application declares its
       routes in the matching canonical form (without or with the trailing
-      slash, respectively). *)
+      slash, respectively).
+
+    Note: this middleware is subject to change. *)
 
   (** {1 Static files} *)
 

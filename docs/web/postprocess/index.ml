@@ -835,16 +835,16 @@ let set_header_replacement = {|
 |}
 
 let add_set_cookie_expected = {|<div class="spec value" id="val-set_cookie">
- <a href="#val-set_cookie" class="anchor"></a><code><span><span class="keyword">val</span> set_cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> ]</span> option</span> <span class="arrow">-&gt;</span></span> <span>?encrypt:bool <span class="arrow">-&gt;</span></span>
-<span>?expires:float <span class="arrow">-&gt;</span></span> <span>?max_age:float <span class="arrow">-&gt;</span></span> <span>?domain:string <span class="arrow">-&gt;</span></span> <span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span>
-<span>?secure:bool <span class="arrow">-&gt;</span></span> <span>?http_only:bool <span class="arrow">-&gt;</span></span> <span>?same_site:<span><span>[&lt; `Strict <span>| `Lax</span> <span>| `None</span> ]</span> option</span> <span class="arrow">-&gt;</span></span>
-<span><a href="#type-response">response</a> <span class="arrow">-&gt;</span></span> <span><a href="#type-request">request</a> <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> unit</span></code>
+ <a href="#val-set_cookie" class="anchor"></a><code><span><span class="keyword">val</span> set_cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> <span>| `Host_http</span> <span>| `Http</span> ]</span> option</span> <span class="arrow">-&gt;</span></span>
+<span>?encrypt:bool <span class="arrow">-&gt;</span></span> <span>?expires:float <span class="arrow">-&gt;</span></span> <span>?max_age:float <span class="arrow">-&gt;</span></span> <span>?domain:string <span class="arrow">-&gt;</span></span>
+<span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span> <span>?secure:bool <span class="arrow">-&gt;</span></span> <span>?http_only:bool <span class="arrow">-&gt;</span></span>
+<span>?same_site:<span><span>[&lt; `Strict <span>| `Lax</span> <span>| `None</span> ]</span> option</span> <span class="arrow">-&gt;</span></span> <span><a href="#type-response">response</a> <span class="arrow">-&gt;</span></span> <span><a href="#type-request">request</a> <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> unit</span></code>
 </div>
 |}
 
 let add_set_cookie_replacement = {|
 <pre><span class="keyword">val</span> set_cookie :
-  <span class="optional">?prefix:[&lt; `Host | `Secure ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
+  <span class="optional">?prefix:[&lt; `Host | `Secure | `Host_http | `Http ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
   ?encrypt:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
   ?expires:<a href="https://ocaml.org/manual/latest/api/Float.html">float</a> ->
   ?max_age:<a href="https://ocaml.org/manual/latest/api/Float.html">float</a> ->
@@ -857,15 +857,15 @@ let add_set_cookie_replacement = {|
 </pre>|}
 
 let drop_cookie_expected = {|<div class="spec value" id="val-drop_cookie">
- <a href="#val-drop_cookie" class="anchor"></a><code><span><span class="keyword">val</span> drop_cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> ]</span> option</span> <span class="arrow">-&gt;</span></span> <span>?domain:string <span class="arrow">-&gt;</span></span>
-<span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span> <span>?secure:bool <span class="arrow">-&gt;</span></span> <span>?http_only:bool <span class="arrow">-&gt;</span></span>
+ <a href="#val-drop_cookie" class="anchor"></a><code><span><span class="keyword">val</span> drop_cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> <span>| `Host_http</span> <span>| `Http</span> ]</span> option</span> <span class="arrow">-&gt;</span></span>
+<span>?domain:string <span class="arrow">-&gt;</span></span> <span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span> <span>?secure:bool <span class="arrow">-&gt;</span></span> <span>?http_only:bool <span class="arrow">-&gt;</span></span>
 <span>?same_site:<span><span>[&lt; `Strict <span>| `Lax</span> <span>| `None</span> ]</span> option</span> <span class="arrow">-&gt;</span></span> <span><a href="#type-response">response</a> <span class="arrow">-&gt;</span></span> <span><a href="#type-request">request</a> <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> unit</span></code>
 </div>
 |}
 
 let drop_cookie_replacement = {|
 <pre><span class="keyword">val</span> drop_cookie :
-  <span class="optional">?prefix:[&lt; `Host | `Secure ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
+  <span class="optional">?prefix:[&lt; `Host | `Secure | `Host_http | `Http ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
   ?domain:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
   ?path:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
   ?secure:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
@@ -875,14 +875,15 @@ let drop_cookie_replacement = {|
 </pre>|}
 
 let cookie_expected = {|<div class="spec value" id="val-cookie">
- <a href="#val-cookie" class="anchor"></a><code><span><span class="keyword">val</span> cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> ]</span> option</span> <span class="arrow">-&gt;</span></span> <span>?decrypt:bool <span class="arrow">-&gt;</span></span>
-<span>?domain:string <span class="arrow">-&gt;</span></span> <span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span> <span>?secure:bool <span class="arrow">-&gt;</span></span> <span><a href="#type-request">request</a> <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> <span>string option</span></span></code>
+ <a href="#val-cookie" class="anchor"></a><code><span><span class="keyword">val</span> cookie : <span>?prefix:<span><span>[&lt; `Host <span>| `Secure</span> <span>| `Host_http</span> <span>| `Http</span> ]</span> option</span> <span class="arrow">-&gt;</span></span>
+<span>?decrypt:bool <span class="arrow">-&gt;</span></span> <span>?domain:string <span class="arrow">-&gt;</span></span> <span>?path:<span>string option</span> <span class="arrow">-&gt;</span></span> <span>?secure:bool <span class="arrow">-&gt;</span></span>
+<span><a href="#type-request">request</a> <span class="arrow">-&gt;</span></span> <span>string <span class="arrow">-&gt;</span></span> <span>string option</span></span></code>
 </div>
 |}
 
 let cookie_replacement = {|
 <pre><span class="keyword">val</span> cookie :
-  ?prefix:[&lt; `Host | `Secure ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
+  ?prefix:[&lt; `Host | `Secure | `Host_http | `Http ] <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
   ?decrypt:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
   ?domain:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
   ?path:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> <a href="https://ocaml.org/manual/latest/api/Option.html">option</a> ->
@@ -1660,7 +1661,8 @@ let new_field_replacement = {|
 let run_expected = {|<div class="spec value" id="val-run">
  <a href="#val-run" class="anchor"></a><code><span><span class="keyword">val</span> run : <span>?interface:string <span class="arrow">-&gt;</span></span> <span>?port:int <span class="arrow">-&gt;</span></span> <span>?socket_path:string <span class="arrow">-&gt;</span></span> <span>?stop:<span>unit <a href="#type-promise">promise</a></span> <span class="arrow">-&gt;</span></span>
 <span>?error_handler:<a href="#type-error_handler">error_handler</a> <span class="arrow">-&gt;</span></span> <span>?tls:bool <span class="arrow">-&gt;</span></span> <span>?certificate_file:string <span class="arrow">-&gt;</span></span> <span>?key_file:string <span class="arrow">-&gt;</span></span>
-<span>?builtins:bool <span class="arrow">-&gt;</span></span> <span>?greeting:bool <span class="arrow">-&gt;</span></span> <span>?adjust_terminal:bool <span class="arrow">-&gt;</span></span> <span><a href="#type-handler">handler</a> <span class="arrow">-&gt;</span></span> unit</span></code>
+<span>?builtins:bool <span class="arrow">-&gt;</span></span> <span>?max_body_size:int <span class="arrow">-&gt;</span></span> <span>?greeting:bool <span class="arrow">-&gt;</span></span> <span>?adjust_terminal:bool <span class="arrow">-&gt;</span></span>
+<span>?ignore_sigpipe:bool <span class="arrow">-&gt;</span></span> <span><a href="#type-handler">handler</a> <span class="arrow">-&gt;</span></span> unit</span></code>
 </div>
 |}
 
@@ -1675,15 +1677,17 @@ let run_replacement = {|
   ?certificate_file:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
   ?key_file:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
   ?builtins:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
+  ?max_body_size:<a href="https://ocaml.org/manual/latest/api/Int.html">int</a> ->
   ?greeting:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
-  ?adjust_terminal:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> -></span>
+  ?adjust_terminal:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
+  ?ignore_sigpipe:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> -></span>
     <a href="#type-handler">handler</a> -> <a href="https://ocaml.org/manual/latest/api/Unit.html">unit</a>
 </pre>|}
 
 let serve_expected = {|<div class="spec value" id="val-serve">
  <a href="#val-serve" class="anchor"></a><code><span><span class="keyword">val</span> serve : <span>?interface:string <span class="arrow">-&gt;</span></span> <span>?port:int <span class="arrow">-&gt;</span></span> <span>?socket_path:string <span class="arrow">-&gt;</span></span> <span>?stop:<span>unit <a href="#type-promise">promise</a></span> <span class="arrow">-&gt;</span></span>
 <span>?error_handler:<a href="#type-error_handler">error_handler</a> <span class="arrow">-&gt;</span></span> <span>?tls:bool <span class="arrow">-&gt;</span></span> <span>?certificate_file:string <span class="arrow">-&gt;</span></span> <span>?key_file:string <span class="arrow">-&gt;</span></span>
-<span>?builtins:bool <span class="arrow">-&gt;</span></span> <span><a href="#type-handler">handler</a> <span class="arrow">-&gt;</span></span> <span>unit <a href="#type-promise">promise</a></span></span></code>
+<span>?builtins:bool <span class="arrow">-&gt;</span></span> <span>?max_body_size:int <span class="arrow">-&gt;</span></span> <span>?ignore_sigpipe:bool <span class="arrow">-&gt;</span></span> <span><a href="#type-handler">handler</a> <span class="arrow">-&gt;</span></span> <span>unit <a href="#type-promise">promise</a></span></span></code>
 </div>
 |}
 
@@ -1696,8 +1700,10 @@ let serve_replacement = {|
   ?error_handler:<a href="#type-error_handler">error_handler</a> ->
   ?tls:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
   ?certificate_file:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
-  ?key_string:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
-  ?builtins:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> -></span>
+  ?key_file:<a href="https://ocaml.org/manual/latest/api/String.html">string</a> ->
+  ?builtins:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> ->
+  ?max_body_size:<a href="https://ocaml.org/manual/latest/api/Int.html">int</a> ->
+  ?ignore_sigpipe:<a href="https://ocaml.org/manual/latest/api/Bool.html">bool</a> -></span>
     <a href="#type-handler">handler</a> -> <a href="https://ocaml.org/manual/latest/api/Unit.html">unit</a> <a href="#type-promise">promise</a>
 </pre>|}
 
