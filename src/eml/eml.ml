@@ -801,8 +801,7 @@ struct
 
   let coalesce_template _ template =
     template
-    |> List.map (fun line -> (`Text "\n")::line)
-    |> List.flatten
+    |> List.concat_map (fun line -> (`Text "\n")::line)
     |> (function
       | [] -> []
       | _newline::tokens -> tokens)

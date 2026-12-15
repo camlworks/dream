@@ -1613,7 +1613,9 @@ val trailing_slash :
     The root path [/] and the asterisk-form target [*] are never modified. The
     [`Drop] and [`Append] policies assume the application declares its routes in
     the matching canonical form (without or with the trailing slash,
-    respectively). *)
+    respectively).
+
+    Note: this middleware is subject to change. *)
 
 
 
@@ -2492,7 +2494,10 @@ val from_form_urlencoded : string -> (string * string) list
 (** Converts form data or a query string from
     [application/x-www-form-urlencoded] format to a list of name-value pairs.
     See {{:https://tools.ietf.org/html/rfc1866#section-8.2.1} RFC 1866
-    §8.2.1}. Reverses the percent-encoding of names and values. *)
+    §8.2.1}. Reverses the percent-encoding of names and values. Empty pieces
+    between [&] separators are skipped, as in the
+    {{:https://url.spec.whatwg.org/#urlencoded-parsing} WHATWG URL Standard},
+    so ["a=b&&c=d&"] gives two pairs; a piece ["="] still gives [("", "")]. *)
 
 val from_cookie : string -> (string * string) list
 (** Converts a [Cookie:] header value to key-value pairs. See

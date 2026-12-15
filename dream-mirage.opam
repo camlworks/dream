@@ -55,11 +55,13 @@ depends: [
   "dream-pure" {= version}
   "dune" {>= "3.22.0"}
   "duration"
+  "h2" {>= "0.9.0" & < "0.14.0"}
   "lwt"
   "paf"
   "lwt_ppx" {>= "1.2.2"}
   "mimic" {>= "0.0.5"}
   "mirage-time"
+  "ocaml" {>= "4.13.0"}
   "rresult"
   "tcpip"
   "tls-mirage"

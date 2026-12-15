@@ -93,10 +93,10 @@ let version_session_id id =
   "0" ^ id
 
 let read_session_id id =
-  if String.length id < 1 then None
+  if String.starts_with ~prefix:"0" id then
+    Some (String.sub id 1 (String.length id - 1))
   else
-    if id.[0] <> '0' then None
-    else Some (String.sub id 1 (String.length id - 1))
+    None
 
 let version_value =
   version_session_id

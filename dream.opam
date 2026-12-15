@@ -48,7 +48,6 @@ maintainer: ["Sebastian Willenbrink <sebastian.willenbrink@mailbox.org>" "Yawar 
 
 depends: [
   "base-unix"
-  "bigarray-compat"
   "camlp-streams"
   "caqti" {>= "3.0.0"}
   "caqti-lwt" {>= "3.0.0"}
@@ -58,8 +57,15 @@ depends: [
   "dream-pure" {= version}
   "dune" {>= "3.22.0"}  # cram: setup_scripts, shell
   "fmt" {>= "0.8.7"}  # `Italic.
+  "gluten"
+  "gluten-lwt-unix"
   "graphql_parser"
   "graphql-lwt"
+  "h2" {>= "0.9.0" & < "0.14.0"}
+  "h2-lwt-unix"
+  "httpun" {>= "0.2.0"}
+  "httpun-lwt-unix"
+  "httpun-ws"
   "lambdasoup" {>= "0.6.1"}
   "lwt"
   "lwt_ppx" {>= "1.2.2"}
@@ -76,6 +82,7 @@ depends: [
   "ptime" {>= "0.8.1"}  # Ptime.v.
   "ssl" {>= "0.5.8"}  # Ssl.get_negotiated_alpn_protocol.
   "stringext"
+  "unstrctrd"  # Unstrctrd.to_utf_8_string in src/server/upload.ml.
   "uri" {>= "4.2.0"}
   "yojson"  # ...
 
