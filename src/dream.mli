@@ -553,8 +553,8 @@ val set_header : 'a message -> string -> string -> unit
     that is exchanged may look like:
 
     {v
-__Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
-  Path=/; Secure; HttpOnly; SameSite=Lax
+      __Host-my.cookie=AL7NLA8-so3e47uy0R5E2MpEQ0TtTWztdhq5pTEUT7KSFg; \
+        Path=/; Secure; HttpOnly; SameSite=Lax
     v}
 
     {!Dream.set_cookie} has a large number of optional arguments for tweaking
@@ -1096,8 +1096,8 @@ type multipart_form =
     example, if a form
 
     {v
-<input name="files" type="file" multiple>
-<input name="text">
+      <input name="files" type="file" multiple>
+      <input name="text">
     v}
 
     is submitted with two files and a text value, it will be received by
@@ -1240,12 +1240,12 @@ val verify_csrf_token : request -> string -> csrf_result promise
     HTML in the same file:
 
     {v
-let render message =
-  <html>
-    <body>
-      <p>The message is <b><%s message %></b>!</p>
-    </body>
-  </html>
+      let render message =
+        <html>
+          <body>
+            <p>The message is <b><%s message %></b>!</p>
+          </body>
+        </html>
     v}
 
     See examples
@@ -1271,10 +1271,10 @@ let render message =
     To use the built-in templates, add this to [dune]:
 
     {v
-(rule
- (targets template.ml)
- (deps template.eml.ml)
- (action (run dream_eml %{deps} --workspace %{workspace_root})))
+      (rule
+       (targets template.ml)
+       (deps template.eml.ml)
+       (action (run dream_eml %{deps} --workspace %{workspace_root})))
     v}
 
     A template begins...
@@ -1382,10 +1382,10 @@ val pipeline : middleware list -> middleware
     equivalent:
 
     {v
-Dream.pipeline [middleware_1; middleware_2] @@ handler
+      Dream.pipeline [middleware_1; middleware_2] @@ handler
     v}
     {v
-               middleware_1 @@ middleware_2 @@ handler
+                 middleware_1 @@ middleware_2 @@ handler
     v} *)
 
 (* TODO Need a way to create fresh streams. *)
@@ -1482,8 +1482,8 @@ val router : route list -> handler
     available, the [HEAD] response preserves or derives the same
     [Content-Length]. A streamed body of unknown length instead uses
     [Transfer-Encoding: chunked]. The stream is closed, so the next
-    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
-    expected and not logged as an error. *)
+    {!Dream.write} in a {!Dream.val-stream} callback raises [End_of_file]; this
+    is expected and not logged as an error. *)
 
 val get     : string -> handler -> route
 (** Forwards [`GET] requests for the given path to the handler.
@@ -1779,12 +1779,12 @@ val sql_sessions : ?lifetime:float -> middleware
     cookies. Must be used under {!Dream.sql_pool}. Expects a table
 
     {v
-CREATE TABLE dream_session (
-  id TEXT PRIMARY KEY,
-  label TEXT NOT NULL,
-  expires_at REAL NOT NULL,
-  payload TEXT NOT NULL
-)
+      CREATE TABLE dream_session (
+        id TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        expires_at REAL NOT NULL,
+        payload TEXT NOT NULL
+      )
     v} *)
 
 (** {2 Metadata} *)
@@ -2516,7 +2516,11 @@ val to_set_cookie :
     Does not apply any encoding to names and values.
 
     Names must be non-empty and may contain only visible ASCII characters,
-    excluding the delimiters `"(),/:;<=>?@[\]{}`.
+    excluding the delimiters
+
+    {v
+      "(),/:;<=>?@[\]{}
+    v}
 
     Values may be empty or enclosed in double quotes. Apart from those quotes,
     they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
