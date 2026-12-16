@@ -2448,7 +2448,7 @@ val to_set_cookie :
     Names must be non-empty and may contain only visible ASCII characters,
     excluding the delimiters
 
-    {v "(),/:;<=>?@[\]{} v}
+    {v "(),/:;<>?=@[\]{} v}
 
     Values may be empty or enclosed in double quotes. Apart from those quotes,
     they may contain only visible ASCII characters, excluding `"`, `,`, `;`, and
