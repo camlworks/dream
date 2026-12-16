@@ -284,8 +284,8 @@ let%expect_test _ =
      omitted, cookie-11's Expires, before 1601, is omitted, and cookie-15 is
      sent without Secure. No action: Dream raises Invalid_argument for the
      invalid domains (RFC 10025 §4.1.1) and for SameSite=None without Secure,
-     which a user agent ignores (§5.7), and clamps cookie-11's Expires to 1601,
-     so that it still deletes the cookie. *)
+     which makes user agents ignore the cookie (§5.7), and clamps cookie-11's
+     Expires to 1601, so that it still deletes the cookie. *)
 
 (* Origin: Go cookie_test.go, writeSetCookiesTests (L92-L152): special values,
    the empty value, and invalid names. *)
