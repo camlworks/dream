@@ -13,7 +13,8 @@
 
    Sources (cases adapted, not code copied):
 
-   - Go net/http ServeMux: routing_tree_test.go (BSD-3-Clause)
+   - Go net/http ServeMux: routing_tree_test.go, server_test.go,
+     serve_test.go (BSD-3-Clause)
      https://github.com/golang/go/tree/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http
    - julienschmidt/httprouter: tree_test.go, router_test.go (BSD-3-Clause)
      https://github.com/julienschmidt/httprouter/tree/484018016424d215c0b87c42f4c9b57d980fbd00
@@ -507,6 +508,100 @@ let%expect_test _ =
   [%expect {| "/%Z"                            -> :param param="%Z" |}]
 (* Upstream (Express): 400, "Failed to decode param '%Z'". No action: as in
      Dream.from_percent_encoded, a malformed escape passes through. *)
+
+(* Origin: Go server_test.go, TestFindHandler (L73-L98). Go's subtree
+   patterns "/foo/" and "/bar/" become "/foo/**" and "/bar/**". *)
+let%expect_test _ =
+  let routes =
+    [
+      get "/" "/";
+      get "/foo/**" "foo/**";
+      get "/foo" "foo";
+      get "/bar/**" "bar/**";
+      get "//foo" "//foo";
+    ]
+  in
+  List.iter (request routes)
+    ["/"; "//"; "/foo/../bar/./..//baz"; "/foo"; "/foo/x"; "/bar/x"; "/bar"];
+  [%expect
+    {|
+    "/"                              -> /
+    "//"                             -> /
+    "/foo/../bar/./..//baz"          -> foo/** path="/../bar/./../baz"
+    "/foo"                           -> foo
+    "/foo/x"                         -> foo/** path="/x"
+    "/bar/x"                         -> bar/** path="/x"
+    "/bar"                           -> 404 |}]
+(* Upstream (Go): "//" and "/foo/../bar/./..//baz" are redirected (307) to
+   their cleaned paths, "/" and "/baz"; "/bar" to "/bar/". *)
+
+(* Origin: Go serve_test.go, serveMuxTests (L334-L362), GET on google.com. The
+   relevant serveMuxRegister patterns are "/dir/" and "/search". *)
+let%expect_test _ =
+  let routes = [get "/dir/**" "dir/**"; get "/search" "search"] in
+  List.iter (request routes)
+    [
+      "/";
+      "/dir";
+      "/dir/";
+      "/dir/file";
+      "/search";
+      "/search/";
+      "/search/foo";
+      "/../search";
+      "/dir/..";
+      "/dir/./file";
+    ];
+  [%expect
+    {|
+    "/"                              -> 404
+    "/dir"                           -> 404
+    "/dir/"                          -> dir/** path="/"
+    "/dir/file"                      -> dir/** path="/file"
+    "/search"                        -> search
+    "/search/"                       -> 404
+    "/search/foo"                    -> 404
+    "/../search"                     -> 404
+    "/dir/.."                        -> dir/** path="/.."
+    "/dir/./file"                    -> dir/** path="/./file" |}]
+(* Upstream (Go): "/dir", "/../search", "/dir/.." and "/dir/./file" are
+   redirected (307). *)
+
+(* Origin: Go serve_test.go, TestMuxRedirectLeadingSlashes (L510). Upstream
+   registers no routes and expects a redirect to "/foo.txt". *)
+let%expect_test _ =
+  List.iter
+    (request [get "/foo.txt" "foo.txt"])
+    ["//foo.txt"; "///foo.txt"; "/../../foo.txt"];
+  [%expect
+    {|
+    "//foo.txt"                      -> foo.txt
+    "///foo.txt"                     -> foo.txt
+    "/../../foo.txt"                 -> 404 |}]
+
+(* Origin: not from an upstream suite; added for Dream. Dot-segments reach
+   parameters and wildcards. *)
+let%expect_test _ =
+  let routes =
+    [
+      get "/a/:x/c" "a/:x/c" ~params:["x"];
+      get "/static/**" "static/**";
+      get "/:x" ":x" ~params:["x"];
+    ]
+  in
+  List.iter (request routes)
+    [
+      "/a/../c";
+      "/a/%2e%2e/c";
+      "/static/../etc/passwd";
+      "/static/%2e%2e/etc/passwd";
+    ];
+  [%expect
+    {|
+    "/a/../c"                        -> a/:x/c x=".."
+    "/a/%2e%2e/c"                    -> a/:x/c x=".."
+    "/static/../etc/passwd"          -> static/** path="/../etc/passwd"
+    "/static/%2e%2e/etc/passwd"      -> static/** path="/../etc/passwd" |}]
 
 (* Origin: pillarjs/path-to-regexp src/cases.spec.ts, path "/:test"
    (L457-L503). *)
