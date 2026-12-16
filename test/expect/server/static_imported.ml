@@ -177,12 +177,12 @@ let%expect_test _ =
   [%expect
     {|
     HEAD    200  Allow: -
-    POST    404  Allow: -
-    OPTIONS 404  Allow: -
-    PUT     404  Allow: -
-    DELETE  404  Allow: - |}]
-(* Upstream: actix answers 405; serve-static, without fallthrough, answers 405
-   with "Allow: GET, HEAD"; Plug passes the request on (404 here). *)
+    POST    405  Allow: GET, HEAD
+    OPTIONS 405  Allow: GET, HEAD
+    PUT     405  Allow: GET, HEAD
+    DELETE  405  Allow: GET, HEAD |}]
+(* Upstream: actix and serve-static (without fallthrough) also answer 405,
+   serve-static with "Allow: GET, HEAD"; Plug passes the request on. *)
 
 (* Origin: actix-files src/lib.rs, test_if_none_match_post (L141) and
    test_if_modified_since_post (L188). *)
@@ -192,7 +192,9 @@ let%expect_test _ =
   send ~headers:[("If-Modified-Since", last_modified)] `POST;
   [%expect
     {|
-    POST    404  Allow: -  If-None-Match: "\"foo\""
-    POST    404  Allow: -  If-None-Match: "*"
-    POST    404  Allow: -  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
-(* Upstream (actix): POST with a matching If-None-Match gives 412. *)
+    POST    405  Allow: GET, HEAD  If-None-Match: "\"foo\""
+    POST    405  Allow: GET, HEAD  If-None-Match: "*"
+    POST    405  Allow: GET, HEAD  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+(* Upstream (actix): POST with a matching If-None-Match gives 412. No action:
+   without the precondition the answer would be 405, so the precondition is
+   ignored (RFC 9110 §13.2.1). *)

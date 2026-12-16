@@ -1637,9 +1637,9 @@ val static : ?loader:(string -> string -> handler) -> string -> handler
     Entity-tags are quoted strings, which may contain commas. A custom loader
     can opt into the same handling simply by setting those headers.
 
-    {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
-    [404 Not Found]. The loader runs for both. For [`HEAD], its response body is
-    discarded.
+    {!Dream.static} accepts [`GET] and [`HEAD] requests, and runs the loader for
+    both. For [`HEAD], the loader's response body is discarded. Other methods
+    get [405 Method Not Allowed] with [Allow: GET, HEAD].
 
     {!Dream.static} and {!Dream.from_filesystem} do not support range requests.
     They ignore [Range:] and [If-Range:] and send the whole file: [200 OK],
