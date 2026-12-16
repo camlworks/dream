@@ -33,6 +33,9 @@ jobs:
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: 5.2.x
+      # opam-dune-lint 0.6 constrains dune < 3.21, which cannot read the
+      # project's (lang dune 3.22). Pin the unreleased upstream fix.
+      - run: opam pin add opam-dune-lint "git+https://github.com/ocurrent/opam-dune-lint.git#7130ec2742553714672348049c045e8cfd86a4ff" --no-action
       - uses: ocaml/setup-ocaml/lint-opam@v3
 
   lint-doc:
