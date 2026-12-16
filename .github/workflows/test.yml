@@ -47,11 +47,6 @@ jobs:
     - run: brew install postgresql@15 && brew link --overwrite postgresql@15
       if: runner.os == 'macOS'
 
-    # OpenSSL 4 no longer has SSLv3, which breaks SSLv23 contexts. Workaround
-    # until https://github.com/savonet/ocaml-ssl/pull/189 is merged and released.
-    - run: opam pin add ssl "git+https://github.com/balat/ocaml-ssl.git#b9088ef7ac27f594d399867c45d00e8055d527fa" --no-action
-      if: runner.os == 'macOS'
-
     # Postgres is required for the tests and difficult to install on Windows
     # As the tests don't run on Windows anyway right now we just disable those dependencies
     - run: opam exec -- make deps-no-test
