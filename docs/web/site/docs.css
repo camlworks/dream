@@ -154,7 +154,6 @@ body {
   margin-right: 1em;
   border: 1px solid var(--border-color);
 }
-.odoc-content .spec > pre,
 .odoc-content .spec > code,
 .odoc-content .spec > ol > li > code {
   background: none;
@@ -172,7 +171,6 @@ body {
   font-size: 13.5px;
 }
 .odoc-content pre > code,
-.odoc-content .spec > pre,
 .odoc-content .spec > code,
 .odoc-content .spec > ol > li > code {
   background: none;
@@ -718,9 +716,7 @@ h2:first-of-type {
 .odoc-content pre {
   padding: 12px;
 }
-.odoc-content .spec > pre,
-.odoc-content .spec > code,
-.odoc-content .spec > ol > li > code {
+.odoc-content .spec > code {
   padding: 0;
 }
 
