@@ -1459,8 +1459,8 @@ val router : route list -> handler
     available, the [HEAD] response preserves or derives the same
     [Content-Length]. A streamed body of unknown length instead uses
     [Transfer-Encoding: chunked]. The stream is closed, so the next
-    {!Dream.write} in a {!Dream.stream} callback raises [End_of_file]; this is
-    expected and not logged as an error. *)
+    {!Dream.write} in a {!Dream.val-stream} callback raises [End_of_file]; this
+    is expected and not logged as an error. *)
 
 val get : string -> handler -> route
 (** Forwards [`GET] requests for the given path to the handler.
@@ -2441,16 +2441,18 @@ val to_set_cookie :
 (** [Dream.to_set_cookie name value] formats a [Set-Cookie:] header value. The
     optional arguments correspond to the attributes specified in
     {{:https://tools.ietf.org/html/draft-ietf-httpbis-rfc6265bis-07#section-5.3}
-    RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
+     RFC 6265bis §5.3}, and are documented at {!Dream.set_cookie}.
 
     Does not apply any encoding to names and values.
 
     Names must be non-empty and may contain only visible ASCII characters,
-    excluding the delimiters `"(),/:;<=>?@[\]{}`.
+    excluding the delimiters
+
+    {v "(),/:;<>?=@[\]{} v}
 
     Values may be empty or enclosed in double quotes. Apart from those quotes,
-    they may contain only visible ASCII characters, excluding `"`, `,`, `;`,
-    and `\`. In particular, `=` is allowed.
+    they may contain only visible ASCII characters, excluding `"`, `,`, `;`, and
+    `\`. In particular, `=` is allowed.
 
     Raises [Invalid_argument] if the name, value, or any attribute is invalid.
     See {!set_cookie}. *)

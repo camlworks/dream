@@ -1,9 +1,9 @@
 ROOT := ../..
-ODOC := odoc/default/_doc/_html
+ODOC := odoc/default/_doc_new/html/docs/local
 
 .PHONY : build
 build :
-	dune build @doc --root $(ROOT) --no-print-directory --build-dir `pwd`/odoc \
+	dune build @doc-new --root $(ROOT) --no-print-directory --build-dir `pwd`/odoc \
 	  --only-packages dream-pure,dream-httpaf,dream
 	rm -f site/index.html
 	dune exec -- postprocess/index.exe \
