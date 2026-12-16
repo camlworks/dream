@@ -1,7 +1,7 @@
  (executable
  (name index)
  (modules index)
- (libraries common lambdasoup str))
+ (libraries common lambdasoup))
 
 (library
  (name common)
