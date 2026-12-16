@@ -533,7 +533,10 @@ let%expect_test _ =
     "/bar/x"                         -> bar/** path="/x"
     "/bar"                           -> 404 |}]
 (* Upstream (Go): "//" and "/foo/../bar/./..//baz" are redirected (307) to
-   their cleaned paths, "/" and "/baz"; "/bar" to "/bar/". *)
+   their cleaned paths, "/" and "/baz"; "/bar" to "/bar/". No action: the
+   router does not redirect; Dream.normalize_path redirects the first two
+   (test/expect/server/normalize_path.ml), and "/bar" is a trailing-slash
+   policy. *)
 
 (* Origin: Go serve_test.go, serveMuxTests (L334-L362), GET on google.com. The
    relevant serveMuxRegister patterns are "/dir/" and "/search". *)
@@ -565,10 +568,14 @@ let%expect_test _ =
     "/dir/.."                        -> dir/** path="/.."
     "/dir/./file"                    -> dir/** path="/./file" |}]
 (* Upstream (Go): "/dir", "/../search", "/dir/.." and "/dir/./file" are
-   redirected (307). *)
+   redirected (307). No action: the router does not redirect;
+   Dream.normalize_path redirects the last three, and "/dir" is a trailing-slash
+   policy. *)
 
 (* Origin: Go serve_test.go, TestMuxRedirectLeadingSlashes (L510). Upstream
-   registers no routes and expects a redirect to "/foo.txt". *)
+   registers no routes and expects a redirect to "/foo.txt". No action: the
+   router drops empty segments; Dream.normalize_path redirects all three to
+   "/foo.txt". *)
 let%expect_test _ =
   List.iter
     (request [get "/foo.txt" "foo.txt"])
