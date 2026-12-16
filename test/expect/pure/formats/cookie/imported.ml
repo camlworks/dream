@@ -141,8 +141,9 @@ let%expect_test _ =
 let%expect_test _ =
   parse "a=\"b=\\\"\"";
   [%expect {| ["a"="\"b=\\\"\""] |}]
-  (* Upstream (CPython): a="b=\"" once unquoted. No action: values are
-     returned as sent, quotes included (see Go's readCookiesTests above). *)
+  (* Upstream (CPython): the value of a is "b=\"" once unquoted. No action:
+     values are returned as sent, quotes included (see Go's readCookiesTests
+     above). *)
 
 (* Origin: Werkzeug test_http.py, test_parse_cookie (L380). *)
 let%expect_test _ =
