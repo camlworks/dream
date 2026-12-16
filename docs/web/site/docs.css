@@ -154,7 +154,8 @@ body {
   margin-right: 1em;
   border: 1px solid var(--border-color);
 }
-.odoc-content .spec > pre {
+.odoc-content .spec > code,
+.odoc-content .spec > ol > li > code {
   background: none;
   margin: 0;
   border: none;
@@ -170,14 +171,29 @@ body {
   font-size: 13.5px;
 }
 .odoc-content pre > code,
-.odoc-content .spec > code {
+.odoc-content .spec > code,
+.odoc-content .spec > ol > li > code {
   background: none;
   padding: 0;
   margin: 0;
   color: inherit;
-  white-space: inherit;
+  white-space: pre-wrap;
   line-height: inherit;
   font-size: 15px;
+}
+.odoc-content .spec > ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.odoc-content .spec > ol > li {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+.odoc-content .spec > ol > li > code {
+  display: block;
+  padding-left: 2ch;
 }
 .spec-doc pre > code {
   font-size: 13.5px;
@@ -699,9 +715,6 @@ h2:first-of-type {
 
 .odoc-content pre {
   padding: 12px;
-}
-.odoc-content .spec > pre {
-  padding: 0;
 }
 
 

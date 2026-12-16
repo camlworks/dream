@@ -19,7 +19,7 @@ depends: [
   "hmap"
   "lwt"
   "lwt_ppx" {>= "1.2.2"}
-  "ocaml" {>= "4.08.0"}
+  "ocaml" {>= "4.13.0"} # String.starts_with, String.for_all
   "ptime" {>= "0.8.1"}  # Ptime.weekday.
   "uri" {>= "4.2.0"}
 

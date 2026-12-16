@@ -1,14 +1,13 @@
 ROOT := ../..
-ODOC := odoc/default/_doc/_html
+ODOC := odoc/default/_doc_new/html/docs/local
 
 .PHONY : build
 build :
-	dune build @doc --root $(ROOT) --no-print-directory --build-dir `pwd`/odoc \
+	dune build @doc-new --root $(ROOT) --no-print-directory --build-dir `pwd`/odoc \
 	  --only-packages dream-pure,dream-httpaf,dream
 	rm -f site/index.html
 	dune exec -- postprocess/index.exe \
 	  $(ODOC)/dream/Dream/index.html site/index.html
-	rm -f site/status/index.html
 	@echo soupault
 	@dune exec --no-print-directory -- soupault
 
@@ -21,9 +20,7 @@ watch :
 clean :
 	rm -rf build
 	rm -f site/index.html
-	rm -f site/status.html
 	rm -rf odoc
-	rm -f actual
 
 .PHONY : deps
 deps :

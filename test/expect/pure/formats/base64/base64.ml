@@ -3,10 +3,7 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
-let encode string =
-  Printf.printf "%S\n" (Dream.to_base64url string)
+let encode string = Printf.printf "%S\n" (Dream.to_base64url string)
 
 let%expect_test _ =
   encode "a";
@@ -17,7 +14,8 @@ let%expect_test _ =
   encode "abcdef";
   encode "abcde";
   encode "";
-  [%expect {|
+  [%expect
+    {|
     "YQ"
     "Yg"
     "_w"
@@ -43,8 +41,6 @@ let%expect_test _ =
     "a"
     None |}]
 
-
-
 (* Non-canonical base64url. *)
 
 let show_decode s =
@@ -59,9 +55,21 @@ let show_decode s =
    3.3 requires, at https://www.rfc-editor.org/rfc/rfc4648#section-3.3. *)
 let%expect_test _ =
   List.iter show_decode
-    ["Zg=="; "Zg="; "Zg==="; "Zm9vYmFy===="; "Zh"; "Zm9"; "Z"; "-_";
-     "Z m9v"; "Zm9v\n"; "+/"];
-  [%expect {|
+    [
+      "Zg==";
+      "Zg=";
+      "Zg===";
+      "Zm9vYmFy====";
+      "Zh";
+      "Zm9";
+      "Z";
+      "-_";
+      "Z m9v";
+      "Zm9v\n";
+      "+/";
+    ];
+  [%expect
+    {|
     "Zg=="           -> Some "f"
     "Zg="            -> Some "f"
     "Zg==="          -> Some "f"
@@ -73,7 +81,7 @@ let%expect_test _ =
     "Z m9v"          -> None
     "Zm9v\n"         -> None
     "+/"             -> None |}]
-  (* No action: RFC 4648 lets a decoder reject such input (section 3.5: "MAY"),
+(* No action: RFC 4648 lets a decoder reject such input (section 3.5: "MAY"),
      but does not require it. Dream's own callers, Dream.cookie and the CSRF
      check, authenticate the bytes they decode, so a non-canonical variant of a
      token decodes to the same authenticated payload and gains nothing, while a

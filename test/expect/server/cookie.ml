@@ -3,12 +3,7 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
-let () =
-  ignore Initialize.require
-
-
+let () = ignore Initialize.require
 
 let set_cookie_handler name value request =
   let response = Dream.response "" in
@@ -26,8 +21,8 @@ let run_cookie_handler ?(prefix = "") ?(tls = false) target routes =
   Dream.test ~prefix (Dream.router routes) request
 
 let set_cookie_header ?prefix ?tls target routes =
-  run_cookie_handler ?prefix ?tls target routes
-  |> fun response -> Dream.header response "Set-Cookie"
+  run_cookie_handler ?prefix ?tls target routes |> fun response ->
+  Dream.header response "Set-Cookie"
 
 let cookie_path header =
   header
@@ -36,32 +31,25 @@ let cookie_path header =
   |> List.find_opt (String.starts_with ~prefix:"Path=")
   |> Option.value ~default:"Path=<none>"
 
-
-
 let%expect_test _ =
-  set_cookie_header "/sub/foo" [
-    Dream.get "/sub/**" (set_cookie_handler "c" "v");
-  ]
+  set_cookie_header "/sub/foo"
+    [Dream.get "/sub/**" (set_cookie_handler "c" "v")]
   |> Option.get
   |> cookie_path
   |> print_endline;
   [%expect {| Path=/ |}]
 
 let%expect_test _ =
-  set_cookie_header ~prefix:"/app" "/app/sub/foo" [
-    Dream.get "/sub/**" (set_cookie_handler "c" "v");
-  ]
+  set_cookie_header ~prefix:"/app" "/app/sub/foo"
+    [Dream.get "/sub/**" (set_cookie_handler "c" "v")]
   |> Option.get
   |> cookie_path
   |> print_endline;
   [%expect {| Path=/app |}]
 
 let%expect_test _ =
-  set_cookie_header ~prefix:"/app" "/app/sub/foo" [
-    Dream.scope "/sub" [] [
-      Dream.get "/foo" (set_cookie_handler "c" "v");
-    ];
-  ]
+  set_cookie_header ~prefix:"/app" "/app/sub/foo"
+    [Dream.scope "/sub" [] [Dream.get "/foo" (set_cookie_handler "c" "v")]]
   |> Option.get
   |> cookie_path
   |> print_endline;
@@ -69,16 +57,14 @@ let%expect_test _ =
 
 let%expect_test _ =
   let set_path =
-    set_cookie_header ~prefix:"/app" "/app/sub/foo" [
-      Dream.get "/sub/**" (set_cookie_handler "c" "v");
-    ]
+    set_cookie_header ~prefix:"/app" "/app/sub/foo"
+      [Dream.get "/sub/**" (set_cookie_handler "c" "v")]
     |> Option.get
     |> cookie_path
   in
   let drop_path =
-    set_cookie_header ~prefix:"/app" "/app/sub/foo" [
-      Dream.get "/sub/**" (drop_cookie_handler "c");
-    ]
+    set_cookie_header ~prefix:"/app" "/app/sub/foo"
+      [Dream.get "/sub/**" (drop_cookie_handler "c")]
     |> Option.get
     |> cookie_path
   in
@@ -88,15 +74,12 @@ let%expect_test _ =
     drop: Path=/app |}]
 
 let%expect_test _ =
-  set_cookie_header ~tls:true "/sub/foo" [
-    Dream.get "/sub/**" (set_cookie_handler "c" "v");
-  ]
+  set_cookie_header ~tls:true "/sub/foo"
+    [Dream.get "/sub/**" (set_cookie_handler "c" "v")]
   |> Option.get
   |> print_endline;
   [%expect {|
     __Host-c=v; Path=/; Secure; HttpOnly; SameSite=Lax |}]
-
-
 
 (* Servers must not produce nameless cookies (RFC 10025 §4.1.1). Without a
    prefix, Dream.set_cookie and Dream.drop_cookie pass the name through, so an
@@ -117,15 +100,16 @@ let set_cookie_or_exn f =
 (* Origin: not from an upstream suite; added for Dream. *)
 let%expect_test _ =
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~prefix:None response request "" "v");
+      Dream.set_cookie ~encrypt:false ~prefix:None response request "" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false response request "" "v");
+      Dream.set_cookie ~encrypt:false response request "" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.drop_cookie response request "");
+      Dream.drop_cookie response request "");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~prefix:(Some `Host) response request
-      "" "v");
-  [%expect {|
+      Dream.set_cookie ~encrypt:false ~prefix:(Some `Host) response request ""
+        "v");
+  [%expect
+    {|
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
     Invalid_argument "Dream.to_set_cookie: empty cookie name"
@@ -136,20 +120,22 @@ let%expect_test _ =
 
 let%expect_test _ =
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~domain:"" response request "c" "v");
+      Dream.set_cookie ~encrypt:false ~domain:"" response request "c" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~path:(Some "/a;b") response request "c" "v");
+      Dream.set_cookie ~encrypt:false ~path:(Some "/a;b") response request "c"
+        "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~max_age:0. response request "c" "v");
+      Dream.set_cookie ~encrypt:false ~max_age:0. response request "c" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~max_age:nan response request "c" "v");
+      Dream.set_cookie ~encrypt:false ~max_age:nan response request "c" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) response request
-      "c" "v");
+      Dream.set_cookie ~encrypt:false ~same_site:(Some `None) response request
+        "c" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~same_site:(Some `None) ~secure:true
-      response request "c" "v");
-  [%expect {|
+      Dream.set_cookie ~encrypt:false ~same_site:(Some `None) ~secure:true
+        response request "c" "v");
+  [%expect
+    {|
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/a;b\""
     c=v; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
@@ -162,12 +148,13 @@ let%expect_test _ =
 
 let%expect_test _ =
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Http)
-      response request "c" "v");
+      Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Http) response
+        request "c" "v");
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Host_http)
-      response request "c" "v");
-  [%expect {|
+      Dream.set_cookie ~encrypt:false ~secure:true ~prefix:(Some `Host_http)
+        response request "c" "v");
+  [%expect
+    {|
     __Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
     __Host-Http-c=v; Path=/; Secure; HttpOnly; SameSite=Lax
     |}]
@@ -175,8 +162,8 @@ let%expect_test _ =
 (* Dream.cookie resolves the same new prefix variants as Dream.set_cookie. *)
 
 let%expect_test "Http cookie prefixes are read symmetrically" =
-  let get (prefix : [< `Host | `Secure | `Host_http | `Http ] option) header =
-    let request = Dream.request ~headers:["Cookie", header] "" in
+  let get (prefix : [< `Host | `Secure | `Host_http | `Http] option) header =
+    let request = Dream.request ~headers:[("Cookie", header)] "" in
     Dream.cookie ~decrypt:false ~secure:true ~prefix request "c"
     |> Option.value ~default:"<none>"
   in
@@ -192,8 +179,9 @@ let%expect_test "Http cookie prefixes are read symmetrically" =
 
 let%expect_test _ =
   set_cookie_or_exn (fun response request ->
-    Dream.set_cookie response request "c" (String.make 4000 'a'));
-  [%expect {|
+      Dream.set_cookie response request "c" (String.make 4000 'a'));
+  [%expect
+    {|
     Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes"
     |}]
 
@@ -201,11 +189,12 @@ let%expect_test _ =
 
 let%expect_test _ =
   set_cookie_or_exn (fun response request ->
-    Dream.drop_cookie ~secure:true ~prefix:(Some `Http) response request "c");
+      Dream.drop_cookie ~secure:true ~prefix:(Some `Http) response request "c");
   set_cookie_or_exn (fun response request ->
-    Dream.drop_cookie ~secure:true ~prefix:(Some `Host_http) response request
-      "c");
-  [%expect {|
+      Dream.drop_cookie ~secure:true ~prefix:(Some `Host_http) response request
+        "c");
+  [%expect
+    {|
     __Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
     __Host-Http-c=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
     |}]

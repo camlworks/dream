@@ -10,7 +10,7 @@
   str
   unix
   ppx_inline_test.config
-  ppx_expect.config_types
- )
+  ppx_expect.config_types)
  (inline_tests)
- (preprocess (pps lwt_ppx ppx_expect)))
+ (preprocess
+  (pps lwt_ppx ppx_expect)))
