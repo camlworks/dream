@@ -1431,10 +1431,10 @@ val router : route list -> handler
     is stored in the request and can be retrieved using {!Dream.prefix}. It is
     mainly useful for “mounting” {!Dream.static} as a subsite. A route ending in
     [**] matches the remaining path, including the empty remainder: ["/src/**"]
-    matches ["/src/"] but not ["/src"]. [**] must be the last component. A
-    component that is only [*] is a literal, and any other component starting
-    with [*], such as ["/src/*filepath"], raises [Failure] when the route is
-    created.
+    matches ["/src/"] but not ["/src"]. A component that is only [*] is a
+    literal. Any other component starting with [*] is rejected unless it is [**]
+    at the end of the pattern: ["/src/*filepath"] and ["/src/**/x"] raise
+    [Failure] when the route is created.
 
     {!Dream.scope} is the main form of site composition. [**] can also be used
     as an escape hatch to convert a handler, which may include its own router,
