@@ -89,10 +89,11 @@ let%expect_test _ =
   let header = String.concat ";" (List.init 3001 (fun _ -> "a=")) in
   Printf.printf "%i\n" (List.length (Dream.from_cookie header));
   [%expect {| 3001 |}]
-  (* Upstream (Go): the 3001st cookie is dropped. No action: RFC 10025 §6.1
-     asks a user agent to store at least 3000 cookies in total, which does not
-     limit how many a Cookie header may carry; a server bounds the header's
-     size instead. *)
+  (* Upstream (Go): more than defaultCookieMaxNum = 3000 cookies makes
+     ParseCookie fail with errCookieNumLimitExceeded and readCookies return no
+     cookies. No action: RFC 10025 §6.1 asks a user agent to store at least
+     3000 cookies in total, which does not limit how many a Cookie header may
+     carry; a server bounds the header's size instead. *)
 
 (* Origin: jshttp/cookie parse-cookie.spec.ts, L15-L74 and L93. *)
 let%expect_test _ =
