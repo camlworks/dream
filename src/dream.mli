@@ -2451,8 +2451,11 @@ val to_set_cookie :
     {v "(),/:;<>?=@[\]{} v}
 
     Values may be empty or enclosed in double quotes. Apart from those quotes,
-    they may contain only visible ASCII characters, excluding `"`, `,`, `;`, and
-    `\`. In particular, `=` is allowed.
+    they may contain only visible ASCII characters, excluding
+
+    {v ",;\ v}
+
+    In particular, [=] is allowed.
 
     Raises [Invalid_argument] if the name, value, or any attribute is invalid.
     See {!set_cookie}. *)

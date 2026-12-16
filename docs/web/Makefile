@@ -8,7 +8,6 @@ build :
 	rm -f site/index.html
 	dune exec -- postprocess/index.exe \
 	  $(ODOC)/dream/Dream/index.html site/index.html
-	rm -f site/status/index.html
 	@echo soupault
 	@dune exec --no-print-directory -- soupault
 
@@ -21,9 +20,7 @@ watch :
 clean :
 	rm -rf build
 	rm -f site/index.html
-	rm -f site/status.html
 	rm -rf odoc
-	rm -f actual
 
 .PHONY : deps
 deps :

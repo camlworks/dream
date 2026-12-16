@@ -140,8 +140,7 @@ make deps
 ```
 
 This will install npm and opam packages. In particular, the site currently
-requires odoc 3.2 or later, a recent Dune with `@doc-new` (tested with 3.24.2),
-Soupault, and a specific version of Highlight.js.
+requires odoc 3.2 or later, Soupault, and a specific version of Highlight.js.
 
 After that, back in the project root,
 
