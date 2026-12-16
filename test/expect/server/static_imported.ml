@@ -12,7 +12,13 @@
    Sources (cases adapted, not code copied):
 
    - jshttp/fresh, test/fresh.js (MIT)
-     https://github.com/jshttp/fresh/blob/ee7367318cf86a77e8259c63ee014ff0f8853437/test/fresh.js *)
+     https://github.com/jshttp/fresh/blob/ee7367318cf86a77e8259c63ee014ff0f8853437/test/fresh.js
+   - expressjs/serve-static, test/test.js (MIT)
+     https://github.com/expressjs/serve-static/blob/6e3606f2892df213e8fa738b51a36ba711e86ce8/test/test.js
+   - Elixir Plug, test/plug/static_test.exs (Apache-2.0)
+     https://github.com/elixir-plug/plug/blob/f6cb9a9d8d001ed3a5e011312e7bd4726d7f124e/test/plug/static_test.exs
+   - actix-files, src/lib.rs (MIT OR Apache-2.0)
+     https://github.com/actix/actix-web/tree/98f5b221eafd2095b6d3f3c45bab7d962f00838f/actix-files/src *)
 
 module Message = Dream_pure.Message
 module Stream = Dream_pure.Stream
@@ -129,3 +135,64 @@ let%expect_test _ =
     200  Range: "bytes=0-1"
     200  Range: "bytes=9-50"
     200  If-Range: "\"foo\"", Range: "bytes=0-1" |}]
+
+(* Methods. The loader answers with validators, so that a precondition could
+   apply. *)
+
+let method_app =
+  Dream.router
+    [
+      Dream.any "/static/**"
+        (Dream.static
+           ~loader:
+             (validator_loader
+                [("ETag", "\"foo\""); ("Last-Modified", last_modified)])
+           "www");
+    ]
+
+let send ?(headers = []) method_ =
+  let response =
+    Dream.test method_app
+      (Dream.request ~method_ ~headers ~target:"/static/x" "")
+  in
+  let allow = Option.value (Dream.header response "Allow") ~default:"-" in
+  let shown =
+    headers
+    |> List.map (fun (name, value) -> Printf.sprintf "  %s: %S" name value)
+    |> String.concat ""
+  in
+  Printf.printf "%-7s %i  Allow: %s%s\n"
+    (Dream.method_to_string method_)
+    (status response) allow shown
+
+(* Origin: expressjs/serve-static test/test.js, L91 (HEAD), L99 (POST) and
+   L338 (OPTIONS); actix-files src/lib.rs, L1011 (POST) and L1019 (PUT); Plug
+   test/plug/static_test.exs, L244 (POST). DELETE added for Dream. *)
+let%expect_test _ =
+  send `HEAD;
+  send `POST;
+  send `OPTIONS;
+  send `PUT;
+  send `DELETE;
+  [%expect
+    {|
+    HEAD    200  Allow: -
+    POST    404  Allow: -
+    OPTIONS 404  Allow: -
+    PUT     404  Allow: -
+    DELETE  404  Allow: - |}]
+(* Upstream: actix answers 405; serve-static, without fallthrough, answers 405
+   with "Allow: GET, HEAD"; Plug passes the request on (404 here). *)
+
+(* Origin: actix-files src/lib.rs, test_if_none_match_post (L141) and
+   test_if_modified_since_post (L188). *)
+let%expect_test _ =
+  send ~headers:[("If-None-Match", "\"foo\"")] `POST;
+  send ~headers:[("If-None-Match", "*")] `POST;
+  send ~headers:[("If-Modified-Since", last_modified)] `POST;
+  [%expect
+    {|
+    POST    404  Allow: -  If-None-Match: "\"foo\""
+    POST    404  Allow: -  If-None-Match: "*"
+    POST    404  Allow: -  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
+(* Upstream (actix): POST with a matching If-None-Match gives 412. *)
