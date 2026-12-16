@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: 5.5.x
+          ocaml-compiler: 5.2.x
       - uses: ocaml/setup-ocaml/lint-fmt@v3
 
   lint-opam:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: 5.5.x
+          ocaml-compiler: 5.2.x
       - uses: ocaml/setup-ocaml/lint-opam@v3
 
   lint-doc:
@@ -41,5 +41,5 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: 5.5.x
+          ocaml-compiler: 5.2.x
       - uses: ocaml/setup-ocaml/lint-doc@v3
