@@ -201,6 +201,10 @@ let%expect_test _ =
 let%expect_test _ =
   parse "eggs  =  scrambled  ;  secure  ;  path  =  bar   ; foo=foo   ";
   [%expect {| ["eggs"="scrambled"; "path"="bar"; "foo"="foo"] |}]
+  (* Upstream (CPython): "path=bar" and "secure" are parsed as attributes of
+     the "eggs" cookie, so only "eggs" and "foo" are cookies. No action:
+     from_cookie parses a Cookie: header, which has no attributes; a bare
+     "secure" has no '=' and is ignored, and "path=bar" is a cookie pair. *)
 
 
 
