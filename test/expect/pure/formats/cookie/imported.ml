@@ -3,8 +3,6 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 (* Cookie test vectors adapted from the test suites of other web frameworks and
    standard libraries. Each expectation below records Dream's current behavior;
    when the upstream suite expects something different, an "Upstream:" comment
@@ -23,8 +21,6 @@
    - CPython, Lib/test/test_http_cookies.py (PSF-2.0)
      https://github.com/python/cpython/blob/59829477e0b03008c23e6901d655a1e9b0bb2c62/Lib/test/test_http_cookies.py *)
 
-
-
 let parse string =
   string
   |> Dream.from_cookie
@@ -32,16 +28,13 @@ let parse string =
   |> String.concat "; "
   |> Printf.printf "[%s]\n"
 
-let show =
-  Printf.printf "%S\n"
+let show = Printf.printf "%S\n"
 
 let show_or_exn f =
   match f () with
   | header -> show header
   | exception Invalid_argument message ->
     Printf.printf "Invalid_argument %S\n" message
-
-
 
 (* Parsing Cookie: headers. *)
 
@@ -53,7 +46,8 @@ let%expect_test _ =
   parse "equal-not-found";
   parse "=v1";
   parse "k1=\\";
-  [%expect {|
+  [%expect
+    {|
     ["Cookie-1"="v$1"]
     ["Cookie-1"="v$1"; "c2"="v2"]
     ["k1"=""]
@@ -61,7 +55,7 @@ let%expect_test _ =
     []
     ["k1"="\\"]
     |}]
-  (* Upstream (Go): "=v1" (empty name), "equal-not-found" (no '='), and a value
+(* Upstream (Go): "=v1" (empty name), "equal-not-found" (no '='), and a value
      of a single backslash (not a cookie-octet) are errors. Dream drops "=v1"
      and "equal-not-found" too, as it drops any piece with no name. No action
      on the backslash: the application receives it as sent, and it cannot be
@@ -84,7 +78,8 @@ let%expect_test _ =
   parse "foo=bar;fizz  ;  buzz";
   parse "  fizz; foo=  bar";
   parse "toString=foo;valueOf=bar";
-  [%expect {|
+  [%expect
+    {|
     ["foo"="bar"]
     ["FOO"="bar"; "baz"="raz"]
     []
@@ -101,7 +96,7 @@ let%expect_test _ =
     ["foo"="bar"]
     ["toString"="foo"; "valueOf"="bar"]
     |}]
-  (* Upstream (jshttp): values are percent-decoded by default, and " = bar "
+(* Upstream (jshttp): values are percent-decoded by default, and " = bar "
      and "   =   " give a cookie with the empty name. No action on decoding:
      Dream returns raw values (see Dream.from_cookie and Dream.all_cookies), so
      an application decodes whatever encoding it chose when setting them. No
@@ -117,18 +112,17 @@ let%expect_test _ =
   parse "blah]foo=x";
   parse "Set-Cookie: foo=bar";
   parse "a=b; c,d=e";
-  [%expect {|
+  [%expect
+    {|
     ["]foo"="x"]
     ["[foo"="x"]
     ["blah]foo"="x"]
     ["Set-Cookie: foo"="bar"]
     ["a"="b"; "c,d"="e"]
     |}]
-  (* Upstream (CPython): all rejected entirely. No action: these names are not
+(* Upstream (CPython): all rejected entirely. No action: these names are not
      tokens (RFC 10025 §4.1.1), but the application receives them as sent, and
      none can be read as another cookie. *)
-
-
 
 (* Serializing Set-Cookie: values. *)
 
@@ -138,13 +132,14 @@ let%expect_test _ =
 let%expect_test _ =
   show_or_exn (fun () -> Dream.to_set_cookie "foo" "?foo" ~path:"/");
   show_or_exn (fun () ->
-    Dream.to_set_cookie "foo" "bar" ~domain:"\xe2\x98\x83.com" ~path:"/");
+      Dream.to_set_cookie "foo" "bar" ~domain:"\xe2\x98\x83.com" ~path:"/");
   show_or_exn (fun () -> Dream.to_set_cookie "foo" "\xe2\x98\x83" ~path:"/");
-  [%expect {|
+  [%expect
+    {|
     "foo=?foo; Path=/"
     Invalid_argument "Dream.to_set_cookie: invalid cookie domain \"\\226\\152\\131.com\""
     Invalid_argument "Dream.to_set_cookie: invalid cookie value \"\\226\\152\\131\"" |}]
-  (* Upstream (Werkzeug): the domain is IDNA-encoded (xn--n3h.com), and the
+(* Upstream (Werkzeug): the domain is IDNA-encoded (xn--n3h.com), and the
      value is octal-escaped: "\"\\342\\230\\203\"". No action: Dream raises
      Invalid_argument for both instead of encoding them. A non-ASCII Domain
      makes user agents ignore the cookie entirely (RFC 10025 §5.7, step 8), so
@@ -158,11 +153,11 @@ let%expect_test _ =
     let name_and_value = String.length name + String.length value in
     match Dream.to_set_cookie ?path name value with
     | cookie ->
-      Printf.printf "name+value=%i serialized=%i: accepted\n"
-        name_and_value (String.length cookie)
+      Printf.printf "name+value=%i serialized=%i: accepted\n" name_and_value
+        (String.length cookie)
     | exception Invalid_argument message ->
-      Printf.printf "name+value=%i: Invalid_argument %S\n"
-        name_and_value message
+      Printf.printf "name+value=%i: Invalid_argument %S\n" name_and_value
+        message
   in
   let value length = String.make length 'b' in
   (* Werkzeug's two sizes, with its default Path=/. Its values are
@@ -175,13 +170,14 @@ let%expect_test _ =
   show_size "a" (value 4095);
   show_size ~path:"/" "a" (value 4095);
   show_size "a" (value 4096);
-  [%expect {|
+  [%expect
+    {|
     name+value=4084 serialized=4093: accepted
     name+value=4085 serialized=4094: accepted
     name+value=4096 serialized=4097: accepted
     name+value=4096 serialized=4105: accepted
     name+value=4097: Invalid_argument "Dream.to_set_cookie: cookie name and value exceed 4096 bytes" |}]
-  (* Upstream (Werkzeug): the first serializes to 4093 bytes with its default
+(* Upstream (Werkzeug): the first serializes to 4093 bytes with its default
      "; Path=/"; the second to 4094 and triggers a "cookie is too large"
      warning. No action: user agents ignore a cookie whose name and value
      exceed 4096 octets, or an attribute value over 1024 octets (RFC 10025
