@@ -338,9 +338,10 @@ let%expect_test _ =
     Invalid_argument "Dream.to_set_cookie: invalid cookie value \"\\000~\\127\\128\""
     "a=b; Path=/path with space/"
     Invalid_argument "Dream.to_set_cookie: invalid cookie path \"/just;no;semicolon\\000orstuff/\"" |}]
-  (* Upstream (Go): invalid bytes (';', '\', '"', controls, non-ASCII) are
-     removed from values and paths. No action: Dream raises
-     Invalid_argument instead (RFC 10025 §4.1.1). *)
+  (* Upstream (Go): invalid bytes are removed: cookie values drop ';', '\',
+     '"', controls and non-ASCII; cookie paths drop ';', controls and
+     non-ASCII. No action: Dream raises Invalid_argument instead (RFC 10025
+     §4.1.1). *)
 
 (* Origin: jshttp/cookie stringify-set-cookie.spec.ts, "should URL-encode
    value" (L15) and "should pass through roundtrip-safe cookie-octet values"
