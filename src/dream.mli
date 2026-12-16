@@ -1401,8 +1401,10 @@ val router : route list -> handler
 (** Creates a router. If none of the routes match the request, the router
     responds with [404 Not Found]. Route components starting with [:] are
     parameters, which can be retrieved with {!Dream.param}. Parameters are
-    always whole components (i.e. ["/user_:name/"] is treated as a literal). See
-    example
+    always whole components (i.e. ["/user_:name/"] is treated as a literal). A
+    parameter's name is the rest of its component, so ["/:foo:bar"] declares a
+    parameter named ["foo:bar"]. A component that is only [:] raises [Failure]
+    when the route is created. See example
     {{:https://github.com/camlworks/dream/tree/master/example/3-router#folders-and-files}
      [3-router]}.
 
@@ -1429,7 +1431,10 @@ val router : route list -> handler
     is stored in the request and can be retrieved using {!Dream.prefix}. It is
     mainly useful for “mounting” {!Dream.static} as a subsite. A route ending in
     [**] matches the remaining path, including the empty remainder: ["/src/**"]
-    matches ["/src/"] but not ["/src"].
+    matches ["/src/"] but not ["/src"]. [**] must be the last component. A
+    component that is only [*] is a literal, and any other component starting
+    with [*], such as ["/src/*filepath"], raises [Failure] when the route is
+    created.
 
     {!Dream.scope} is the main form of site composition. [**] can also be used
     as an escape hatch to convert a handler, which may include its own router,
