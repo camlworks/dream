@@ -23,7 +23,6 @@ clean :
 	rm -f site/index.html
 	rm -f site/status.html
 	rm -rf odoc
-	rm -f actual
 
 .PHONY : deps
 deps :
