@@ -195,6 +195,7 @@ let%expect_test _ =
     POST    405  Allow: GET, HEAD  If-None-Match: "\"foo\""
     POST    405  Allow: GET, HEAD  If-None-Match: "*"
     POST    405  Allow: GET, HEAD  If-Modified-Since: "Sat, 01 Jan 2000 00:00:00 GMT" |}]
-(* Upstream (actix): POST with a matching If-None-Match gives 412. No action:
-   without the precondition the answer would be 405, so the precondition is
-   ignored (RFC 9110 §13.2.1). *)
+(* Upstream (actix): the origin tests call NamedFile directly, which does not
+   check the method; a matching If-None-Match gives 412 there and
+   If-Modified-Since is ignored (200). No action: without the precondition the
+   answer is 405, so the precondition is ignored (RFC 9110 §13.2.1). *)

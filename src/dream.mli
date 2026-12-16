@@ -1639,7 +1639,7 @@ val static : ?loader:(string -> string -> handler) -> string -> handler
 
     {!Dream.static} accepts [`GET] and [`HEAD] requests, and runs the loader for
     both. For [`HEAD], the loader's response body is discarded. Other methods
-    get [405 Method Not Allowed] with [Allow: GET, HEAD].
+    get [405 Method Not Allowed] with [Allow: GET, HEAD], whatever the path.
 
     {!Dream.static} and {!Dream.from_filesystem} do not support range requests.
     They ignore [Range:] and [If-Range:] and send the whole file: [200 OK],

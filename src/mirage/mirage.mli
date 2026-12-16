@@ -1577,7 +1577,8 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
 
       {!Dream.static} accepts [`GET] and [`HEAD] requests, and runs the loader
       for both. For [`HEAD], the loader's response body is discarded. Other
-      methods get [405 Method Not Allowed] with [Allow: GET, HEAD].
+      methods get [405 Method Not Allowed] with [Allow: GET, HEAD], whatever the
+      path.
 
       {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
       ignores them gets the whole file sent: [200 OK], unless a precondition
