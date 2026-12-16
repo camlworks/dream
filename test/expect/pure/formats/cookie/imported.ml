@@ -232,7 +232,7 @@ let%expect_test _ =
 (* Serializing Set-Cookie: values. *)
 
 (* Origin: Go cookie_test.go, writeSetCookiesTests (L20), cookies 1-11 and
-   15-16 (L25-L87). Go orders attributes differently; the order has no
+   13-16 (L25-L87). Go orders attributes differently; the order has no
    meaning. Dream has no Partitioned attribute, so cookie-16 omits it. No
    action on Partitioned: it is a feature Dream does not offer. *)
 let%expect_test _ =
