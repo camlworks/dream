@@ -1398,7 +1398,7 @@ val set_server_stream : request -> stream -> unit
 (** {1 Routing} *)
 
 val router : route list -> handler
-(** Creates a router. If none of the routes match the request, the router
+(** Creates a router. If no route matches the request's path, the router
     responds with [404 Not Found]. Route components starting with [:] are
     parameters, which can be retrieved with {!Dream.param}. Parameters are
     always whole components (i.e. ["/user_:name/"] is treated as a literal). See
@@ -1431,6 +1431,11 @@ val router : route list -> handler
     [**] matches the remaining path, including the empty remainder: ["/src/**"]
     matches ["/src/"] but not ["/src"].
 
+    The router checks only the method of the [**] route. A handler mounted with
+    {!Dream.any} receives every method and must itself answer [405 Method Not
+    Allowed] to the methods it does not implement; {!Dream.static} and
+    {!Dream.router} do.
+
     {!Dream.scope} is the main form of site composition. [**] can also be used
     as an escape hatch to convert a handler, which may include its own router,
     into a subsite. However, it is better to compose sites with routes and
@@ -1447,6 +1452,14 @@ val router : route list -> handler
     Matching is case-sensitive and trailing-slash strict. A path that would
     match only if case or a trailing slash were ignored gets [404 Not Found].
     The router itself does not redirect; use {!Dream.trailing_slash} for that.
+
+    If routes match the request's path but none accepts its method, the router
+    responds with [405 Method Not Allowed] and an [Allow:] header listing the
+    methods of those routes, as
+    {{:https://www.rfc-editor.org/rfc/rfc9110#name-405-method-not-allowed} RFC
+    9110 §15.5.6} requires. [HEAD] is listed wherever [GET] is, since [HEAD]
+    requests are routed like [GET] (below). The router answers before any
+    {!Dream.scope} middleware runs, as it does for [404 Not Found].
 
     Routes are tried in the order given, and the first match handles the
     request, even if a later route is more specific. For [`HEAD], explicit
@@ -1637,9 +1650,9 @@ val static : ?loader:(string -> string -> handler) -> string -> handler
     Entity-tags are quoted strings, which may contain commas. A custom loader
     can opt into the same handling simply by setting those headers.
 
-    {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
-    [404 Not Found]. The loader runs for both. For [`HEAD], its response body is
-    discarded.
+    {!Dream.static} accepts [`GET] and [`HEAD] requests, and runs the loader for
+    both. For [`HEAD], the loader's response body is discarded. Other methods
+    get [405 Method Not Allowed] with [Allow: GET, HEAD], whatever the path.
 
     {!Dream.static} and {!Dream.from_filesystem} do not support range requests.
     They ignore [Range:] and [If-Range:] and send the whole file: [200 OK],

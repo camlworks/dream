@@ -555,7 +555,10 @@ module Make (Stack : Tcpip.Stack.V4V6) = struct
       not
         (Method.methods_equal method_ `GET || Method.methods_equal method_ `HEAD)
     then
-      Message.response ~status:`Not_Found Stream.empty Stream.null |> Lwt.return
+      Message.response ~status:`Method_Not_Allowed
+        ~headers:[("Allow", "GET, HEAD")]
+        Stream.empty Stream.null
+      |> Lwt.return
     else
       match
         validate_path request

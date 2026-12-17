@@ -13,7 +13,7 @@
 
    Sources (cases adapted, not code copied):
 
-   - Go net/http ServeMux: routing_tree_test.go (BSD-3-Clause)
+   - Go net/http ServeMux: routing_tree_test.go, request_test.go (BSD-3-Clause)
      https://github.com/golang/go/tree/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/http
    - julienschmidt/httprouter: tree_test.go, router_test.go (BSD-3-Clause)
      https://github.com/julienschmidt/httprouter/tree/484018016424d215c0b87c42f4c9b57d980fbd00
@@ -125,6 +125,106 @@ let%expect_test _ =
     "/path/*"                        -> any path/** path="/*" |}]
 (* Upstream (Go): "/item/jba/new" goes to "/item/{user}/new". No action:
      Dream picks the first matching route, by design (see Dream.router). *)
+
+(* Origin: Go request_test.go, TestStatus (L1639-L1667). Upstream: GET and HEAD
+   "/r" are redirected to "/r/". No action for the redirects: Dream treats "/r"
+   and "/r/" as different routes (see Dream.router), so these get 405 from the
+   PUT "/r" route, and Dream.trailing_slash offers redirects. *)
+let%expect_test _ =
+  let routes =
+    [
+      get "/g" "GET g";
+      route Dream.post "/p" "POST p";
+      route Dream.patch "/p" "PATCH p";
+      route Dream.put "/r" "PUT r";
+      get "/r/" "GET r/";
+    ]
+  in
+  request routes "/g";
+  request routes ~method_:`HEAD "/g";
+  request routes ~method_:`POST "/g";
+  request routes "/x";
+  request routes "/p";
+  request routes "/./p";
+  request routes "/r/";
+  request routes "/r";
+  request routes ~method_:`HEAD "/r/";
+  request routes ~method_:`HEAD "/r";
+  request routes ~method_:`PUT "/r/";
+  request routes ~method_:`PUT "/r";
+  [%expect
+    {|
+    "/g"                             -> GET g
+    "HEAD /g"                        -> GET g (no body)
+    "POST /g"                        -> 405 Allow: GET, HEAD
+    "/x"                             -> 404
+    "/p"                             -> 405 Allow: PATCH, POST
+    "/./p"                           -> 404
+    "/r/"                            -> GET r/
+    "/r"                             -> 405 Allow: PUT
+    "HEAD /r/"                       -> GET r/ (no body)
+    "HEAD /r"                        -> 405 Allow: PUT
+    "PUT /r/"                        -> 405 Allow: GET, HEAD
+    "PUT /r"                         -> PUT r |}]
+(* Upstream (Go): "/./p" is cleaned to "/p", so it is 405 "PATCH, POST" too. No
+   action: Dream.router does not resolve dot-segments (#503). *)
+
+(* Origin: not from an upstream suite; added for Dream. A method that no route
+   of the path accepts: overlapping routes, an explicit HEAD route, a Dream.any
+   route, a scope, and a method Dream does not know. *)
+let%expect_test _ =
+  let routes =
+    [
+      route Dream.post "/a/b" "POST a/b";
+      get "/a/:x" "GET a/:x" ~params:["x"];
+      get "/a/b" "GET a/b";
+      route Dream.options "/a/b" "OPTIONS a/b";
+      route Dream.head "/h" "HEAD h";
+      get "/any" "GET any";
+      route Dream.any "/any" "any any";
+      Dream.scope "/s" [] [route Dream.put "/t" "PUT s/t"];
+    ]
+  in
+  request routes ~method_:`DELETE "/a/b";
+  request routes ~method_:`DELETE "/a/c";
+  request routes ~method_:(`Method "FOO") "/a/b";
+  request routes "/h";
+  request routes ~method_:`POST "/h";
+  request routes ~method_:`DELETE "/any";
+  request routes "/s/t";
+  request routes ~method_:`HEAD "/s/t";
+  [%expect
+    {|
+    "DELETE /a/b"                    -> 405 Allow: GET, HEAD, OPTIONS, POST
+    "DELETE /a/c"                    -> 405 Allow: GET, HEAD
+    "FOO /a/b"                       -> 405 Allow: GET, HEAD, OPTIONS, POST
+    "/h"                             -> 405 Allow: HEAD
+    "POST /h"                        -> 405 Allow: HEAD
+    "DELETE /any"                    -> any any
+    "/s/t"                           -> 405 Allow: PUT
+    "HEAD /s/t"                      -> 405 Allow: PUT |}]
+
+(* Origin: not from an upstream suite; added for Dream. A method that the route
+   mounting a ** subsite does not accept, and one that the mounted handler does
+   not accept. *)
+let%expect_test _ =
+  let routes =
+    [
+      get "/get/**" "GET get/**";
+      Dream.any "/router/**" (Dream.router [get "/a" "GET router/a"]);
+      Dream.any "/handler/**" (fun _ -> Dream.empty `Not_Found);
+    ]
+  in
+  request routes ~method_:`POST "/get/x";
+  request routes ~method_:`POST "/router/a";
+  request routes ~method_:`POST "/router/b";
+  request routes ~method_:`POST "/handler/x";
+  [%expect
+    {|
+    "POST /get/x"                    -> 405 Allow: GET, HEAD
+    "POST /router/a"                 -> 405 Allow: GET, HEAD
+    "POST /router/b"                 -> 404
+    "POST /handler/x"                -> 404 |}]
 
 (* Origin: httprouter tree_test.go, TestTreeWildcard (L144-L183).
    "*filepath" becomes "**". *)
