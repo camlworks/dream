@@ -1619,7 +1619,8 @@ val static : ?loader:(string -> string -> handler) -> string -> handler
       {!Dream.static}.
     - [path] is what was substituted for [**].
 
-    The default loader is {!Dream.from_filesystem}. See example
+    The default loader is {!Dream.from_filesystem}, with its default options.
+    See example
     {{:https://github.com/camlworks/dream/tree/master/example/w-one-binary#folders-and-files}
      [w-one-binary]} for a loader that serves files from memory instead.
 
@@ -1649,13 +1650,32 @@ val static : ?loader:(string -> string -> handler) -> string -> handler
     [Content-Type:] header that {!Dream.static} adds when the loader left it
     out. *)
 
-val from_filesystem : string -> string -> handler
+val from_filesystem :
+  ?dotfiles:bool -> ?confine:bool -> string -> string -> handler
 (** [Dream.from_filesystem local_directory path request] responds with a file
     from the file system found at [local_directory ^ "/" ^ path]. If such a file
     does not exist, or is not a regular file (a directory, a FIFO or a device,
     for example), it responds with [404 Not Found]. A [path] containing a NUL
     byte also gets [404 Not Found], because the file system would otherwise open
     a truncated path while the MIME type would be derived from the full path.
+
+    [~confine] defaults to [true]: the file is served only if it lies inside
+    [local_directory] once symlinks are resolved. Symlinks that stay inside
+    [local_directory] work, and so does a [local_directory] that is itself a
+    symlink; a file reached through a symlink that leaves [local_directory] gets
+    [404 Not Found]. The check runs before the file is read, so it does not
+    catch a symlink replaced in between by someone who can write to
+    [local_directory]. [~confine:false] follows every symlink.
+
+    [~dotfiles] defaults to [true]: files are served whatever their name.
+    [~dotfiles:false] answers [404 Not Found] to a [path] with a segment that
+    starts with a dot, such as [.env] or [.git/config], [.well-known/] included.
+
+    To pass these options to {!Dream.static}:
+
+    {[
+    Dream.static ~loader:(Dream.from_filesystem ~dotfiles:false) "www"
+    ]}
 
     To serve single files like [sitemap.xml] from the file system, use routes
     like
