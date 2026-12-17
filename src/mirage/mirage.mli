@@ -1335,7 +1335,7 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
   (** {1 Routing} *)
 
   val router : route list -> handler
-  (** Creates a router. If none of the routes match the request, the router
+  (** Creates a router. If no route matches the request's path, the router
       returns {!Dream.not_found}. Route components starting with [:] are
       parameters, which can be retrieved with {!Dream.param}. Parameters are
       always whole components (i.e. ["/user_:name/"] is treated as a literal).
@@ -1369,6 +1369,11 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
       subsite. A route ending in [**] matches the remaining path, including the
       empty remainder: ["/src/**"] matches ["/src/"] but not ["/src"].
 
+      The router checks only the method of the [**] route. A handler mounted
+      with {!Dream.any} receives every method and must itself answer [405 Method
+      Not Allowed] to the methods it does not implement; {!Dream.static} and
+      {!Dream.router} do.
+
       {!Dream.scope} is the main form of site composition. [**] can also be used
       as an escape hatch to convert a handler, which may include its own router,
       into a subsite. However, it is better to compose sites with routes and
@@ -1385,6 +1390,14 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
       Matching is case-sensitive and trailing-slash strict. A path that would
       match only if case or a trailing slash were ignored gets [404 Not Found].
       The router itself does not redirect; use {!Dream.trailing_slash} for that.
+
+      If routes match the request's path but none accepts its method, the router
+      responds with [405 Method Not Allowed] and an [Allow:] header listing the
+      methods of those routes, as
+      {{:https://www.rfc-editor.org/rfc/rfc9110#name-405-method-not-allowed} RFC
+      9110 §15.5.6} requires. [HEAD] is listed wherever [GET] is, since [HEAD]
+      requests are routed like [GET] (below). The router answers before any
+      {!Dream.scope} middleware runs, as it does for [404 Not Found].
 
       Routes are tried in the order given, and the first match handles the
       request, even if a later route is more specific. For [`HEAD], explicit

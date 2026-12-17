@@ -128,8 +128,8 @@ let%expect_test _ =
 
 (* Origin: Go request_test.go, TestStatus (L1639-L1667). Upstream: GET and HEAD
    "/r" are redirected to "/r/". No action for the redirects: Dream treats "/r"
-   and "/r/" as different routes (see Dream.router), and Dream.trailing_slash
-   offers redirects. *)
+   and "/r/" as different routes (see Dream.router), so these get 405 from the
+   PUT "/r" route, and Dream.trailing_slash offers redirects. *)
 let%expect_test _ =
   let routes =
     [
@@ -156,18 +156,18 @@ let%expect_test _ =
     {|
     "/g"                             -> GET g
     "HEAD /g"                        -> GET g (no body)
-    "POST /g"                        -> 404
+    "POST /g"                        -> 405 Allow: GET, HEAD
     "/x"                             -> 404
-    "/p"                             -> 404
+    "/p"                             -> 405 Allow: PATCH, POST
     "/./p"                           -> 404
     "/r/"                            -> GET r/
-    "/r"                             -> 404
+    "/r"                             -> 405 Allow: PUT
     "HEAD /r/"                       -> GET r/ (no body)
-    "HEAD /r"                        -> 404
-    "PUT /r/"                        -> 404
+    "HEAD /r"                        -> 405 Allow: PUT
+    "PUT /r/"                        -> 405 Allow: GET, HEAD
     "PUT /r"                         -> PUT r |}]
-(* Upstream (Go): POST /g is 405 "GET, HEAD"; GET /p and /./p are 405
-   "PATCH, POST"; PUT /r/ is 405 "GET, HEAD". *)
+(* Upstream (Go): "/./p" is cleaned to "/p", so it is 405 "PATCH, POST" too. No
+   action: Dream.router does not resolve dot-segments (#503). *)
 
 (* Origin: not from an upstream suite; added for Dream. A method that no route
    of the path accepts: overlapping routes, an explicit HEAD route, a Dream.any
@@ -195,14 +195,14 @@ let%expect_test _ =
   request routes ~method_:`HEAD "/s/t";
   [%expect
     {|
-    "DELETE /a/b"                    -> 404
-    "DELETE /a/c"                    -> 404
-    "FOO /a/b"                       -> 404
-    "/h"                             -> 404
-    "POST /h"                        -> 404
+    "DELETE /a/b"                    -> 405 Allow: GET, HEAD, OPTIONS, POST
+    "DELETE /a/c"                    -> 405 Allow: GET, HEAD
+    "FOO /a/b"                       -> 405 Allow: GET, HEAD, OPTIONS, POST
+    "/h"                             -> 405 Allow: HEAD
+    "POST /h"                        -> 405 Allow: HEAD
     "DELETE /any"                    -> any any
-    "/s/t"                           -> 404
-    "HEAD /s/t"                      -> 404 |}]
+    "/s/t"                           -> 405 Allow: PUT
+    "HEAD /s/t"                      -> 405 Allow: PUT |}]
 
 (* Origin: not from an upstream suite; added for Dream. A method that the route
    mounting a ** subsite does not accept, and one that the mounted handler does
@@ -221,8 +221,8 @@ let%expect_test _ =
   request routes ~method_:`POST "/handler/x";
   [%expect
     {|
-    "POST /get/x"                    -> 404
-    "POST /router/a"                 -> 404
+    "POST /get/x"                    -> 405 Allow: GET, HEAD
+    "POST /router/a"                 -> 405 Allow: GET, HEAD
     "POST /router/b"                 -> 404
     "POST /handler/x"                -> 404 |}]
 

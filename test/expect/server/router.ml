@@ -365,13 +365,11 @@ let%expect_test _ =
 let%expect_test _ =
   show ~method_:`POST "/abc"
   @@ Dream.router [Dream.get "/abc" (fun _ -> Dream.respond "foo")];
-  [%expect {|
-    Response: 404 Not Found |}]
+  [%expect {| Response: 405 Method Not Allowed |}]
 
 let%expect_test _ =
   show "/abc" @@ Dream.router [Dream.post "/abc" (fun _ -> Dream.respond "foo")];
-  [%expect {|
-    Response: 404 Not Found |}]
+  [%expect {| Response: 405 Method Not Allowed |}]
 
 (* Briefly test all the other methods. *)
 
@@ -1180,7 +1178,7 @@ let%expect_test _ =
          Dream.post "/abc/**" (fun request ->
              Dream.respond (Dream.prefix request ^ " " ^ path request));
        ];
-  [%expect {| Response: 404 Not Found |}]
+  [%expect {| Response: 405 Method Not Allowed |}]
 
 let%expect_test _ =
   show ~method_:`POST "/abc/def"

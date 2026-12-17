@@ -277,17 +277,14 @@ let router routes =
         | Wildcard _ :: _, _ -> try_node bindings prefix path node true ok fail
       and try_node bindings prefix path node is_wildcard ok fail =
         match node with
-        | Handler (method_, handler) when accepts method_ ->
+        | Handler (method_, handler)
+          when (is_wildcard || path = []) && accepts method_ ->
           Message.set_field request params_field bindings;
           if is_wildcard then begin (* prefix was built in reverse order *)
             set_wildcard_prefix request prefix;
-            set_path request path;
-            ok handler request
-          end
-          else if path = [] then
-            ok handler request
-          else
-            fail ()
+            set_path request path
+          end;
+          ok handler request
         | Handler _ -> fail ()
         | Scope routes -> try_routes bindings prefix path routes ok fail
       in
@@ -301,7 +298,37 @@ let router routes =
     in
 
     let found handler request = handler request in
-    let not_found () = Helpers.not_found request in
+
+    (* When routes match the path but none accepts the method, the answer is
+       405 with an Allow header listing their methods, as RFC 9110 Section
+       15.5.6 requires; otherwise, it is 404. HEAD is listed wherever GET is,
+       since HEAD is routed like GET. A pass that accepts no route collects the
+       methods. A Dream.any route would have been taken by an earlier pass. *)
+    let unmatched () =
+      let methods = ref [] in
+      let collect = function
+        | `Any -> true
+        | #Method.method_ as method_ ->
+          methods := method_ :: !methods;
+          false
+      in
+      dispatch collect found (fun () ->
+          match !methods with
+          | [] -> Helpers.not_found request
+          | methods ->
+            let allow =
+              methods
+              |> List.concat_map (function
+                | `GET -> [`GET; `HEAD]
+                | method_ -> [method_])
+              |> List.map Method.method_to_string
+              |> List.sort_uniq String.compare
+              |> String.concat ", "
+            in
+            Helpers.respond ~status:`Method_Not_Allowed
+              ~headers:[("Allow", allow)]
+              "")
+    in
 
     (* A HEAD request is routed like a GET request, as in RFC 9110 Section 9.3.2
        (and Express, Flask, Rails), except that an explicit [Dream.head] route
@@ -319,8 +346,8 @@ let router routes =
         | #Method.method_ as method_ -> Method.methods_equal method_ `HEAD
       in
       dispatch explicit_head found (fun () ->
-          dispatch (fun method_ -> method_matches method_ `GET) found not_found)
+          dispatch (fun method_ -> method_matches method_ `GET) found unmatched)
     else
       dispatch
         (fun method_set -> method_matches method_set method_)
-        found not_found
+        found unmatched

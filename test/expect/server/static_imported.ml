@@ -138,8 +138,8 @@ let%expect_test _ =
 
 (* Methods. The loader answers with validators, so that a precondition could
    apply. The route is Dream.any, so that every method reaches Dream.static:
-   with Dream.get, as in the example in dream.mli, the router answers 404 to
-   the other methods (see the last test of this section). *)
+   with Dream.get, as in the example in dream.mli, the router answers the other
+   methods itself (see the last test of this section). *)
 
 let static_handler =
   Dream.static
@@ -205,11 +205,11 @@ let%expect_test _ =
 
 (* Origin: not from an upstream suite; added for Dream. The route of the
    example in dream.mli: the router passes HEAD to the Dream.get route, and
-   answers 404 to the other methods, before Dream.static sees them. *)
+   answers 405 to the other methods, before Dream.static sees them. *)
 let%expect_test _ =
   let app = Dream.router [Dream.get "/static/**" static_handler] in
   send ~app `HEAD;
   send ~app `POST;
   [%expect {|
     HEAD    200  Allow: -
-    POST    404  Allow: - |}]
+    POST    405  Allow: GET, HEAD |}]
