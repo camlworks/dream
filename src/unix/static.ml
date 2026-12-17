@@ -35,14 +35,41 @@ let mime_lookup filename =
 let etag content =
   Printf.sprintf "\"%s\"" Digestif.SHA256.(to_hex (digest_string content))
 
+let is_separator c = c = '/' || (Sys.win32 && c = '\\')
+
+(* A segment of [path] starts with a dot: [.env], or [.git/config]. *)
+let has_dotfile path =
+  let path =
+    if Sys.win32 then
+      String.map (fun c -> if c = '\\' then '/' else c) path
+    else
+      path
+  in
+  List.exists (String.starts_with ~prefix:".") (String.split_on_char '/' path)
+
+(* [file], symlinks resolved, is below [local_root], symlinks resolved. A
+   [local_root] that is itself a symlink is resolved too. Unix.realpath raises
+   if [file] does not exist. It blocks, like the Unix.stat it adds to, but Lwt
+   has no asynchronous version. *)
+let is_confined local_root file =
+  let root = Unix.realpath local_root in
+  let file = Unix.realpath file in
+  let length = String.length root in
+  String.starts_with ~prefix:root file
+  && String.length file > length
+  && (is_separator file.[length]
+     || (length > 0 && is_separator root.[length - 1]))
+
 (* Only regular files are served. Reading a device such as /dev/zero whole
    would exhaust memory, and a FIFO would be served as whatever a writer sends,
    or as an empty file. A directory gives 404 as before. *)
-let from_filesystem local_root path _ =
+let from_filesystem ?(dotfiles = true) ?(confine = true) local_root path _ =
   let file = Filename.concat local_root path in
   Lwt.catch
     (fun () ->
       if has_nul path then raise Not_found;
+      if (not dotfiles) && has_dotfile path then raise Not_found;
+      if confine && not (is_confined local_root file) then raise Not_found;
       let%lwt stats = Lwt_unix.stat file in
       if stats.Unix.st_kind <> Unix.S_REG then raise Not_found;
       Lwt_io.(with_file ~mode:Input file) (fun channel ->
@@ -93,7 +120,10 @@ let validate_path request =
     else
       None
 
-let static ?(loader = from_filesystem) local_root =
+let static
+    ?(loader =
+      fun local_root path request -> from_filesystem local_root path request)
+    local_root =
  fun request ->
   let method_ = Message.method_ request in
   if
