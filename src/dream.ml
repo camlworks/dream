@@ -206,6 +206,7 @@ let scope = Router.scope
 let no_route = Router.no_route
 
 let trailing_slash = Trailing_slash.trailing_slash
+let normalize_path = Trailing_slash.normalize_path
 
 (* Static files *)
 

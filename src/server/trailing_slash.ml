@@ -62,3 +62,67 @@ let trailing_slash
     | `Drop | `Append | `Redirect_drop | `Redirect_append ->
       (* Already in the canonical form for this policy. *)
       next_handler request
+
+(* RFC 3986 section 5.2.4 on decoded segments, so that "%2e%2e" counts as "..",
+   as the WHATWG URL Standard has it: "." is dropped, ".." drops the segment
+   before it, and neither goes above the root. A final "." or ".." leaves a
+   trailing slash: "/a/b/.." resolves to "/a/". *)
+let remove_dot_segments path =
+  let up = function
+    | _ :: segments -> segments
+    | [] -> []
+  in
+  let rec remove reversed = function
+    | [] -> List.rev reversed
+    | ["."] -> List.rev ("" :: reversed)
+    | [".."] -> List.rev ("" :: up reversed)
+    | "." :: path -> remove reversed path
+    | ".." :: path -> remove (up reversed) path
+    | segment :: path -> remove (segment :: reversed) path
+  in
+  remove [] path
+
+(* [Router.path] comes from [Formats.from_path], which drops empty segments, so
+   look for them in the raw target. The empty strings that the leading and a
+   trailing slash leave around the segments are not empty segments. *)
+let has_empty_segment request =
+  let path, _query = Formats.split_target (Message.target request) in
+  let rec inner = function
+    | [] | [_] -> false
+    | "" :: _ -> true
+    | _ :: segments -> inner segments
+  in
+  match String.split_on_char '/' path with
+  | "" :: segments -> inner segments
+  | segments -> inner segments
+
+(* The parameter of [normalize_path] below shadows the name. *)
+let apply_trailing_slash = trailing_slash
+
+let normalize_path
+    ?status
+    ?(trailing_slash :
+        [`Strict | `Drop | `Append | `Redirect_drop | `Redirect_append] =
+      `Strict)
+    next_handler
+    request =
+  if Message.target request = "*" then
+    next_handler request
+  else
+    let path = Router.path request in
+    let normalized = remove_dot_segments path in
+    if normalized = path && not (has_empty_segment request) then
+      apply_trailing_slash ?status trailing_slash next_handler request
+    else
+      (* Apply a redirecting trailing-slash policy in the same redirect. The
+         root keeps its slash. *)
+      let normalized =
+        match trailing_slash with
+        | `Redirect_drop when normalized <> [""] ->
+          Formats.drop_trailing_slash normalized
+        | `Redirect_append when not (has_trailing_slash normalized) ->
+          normalized @ [""]
+        | `Strict | `Drop | `Append | `Redirect_drop | `Redirect_append ->
+          normalized
+      in
+      redirect_to_canonical ?status request normalized

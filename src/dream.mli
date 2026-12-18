@@ -1446,7 +1446,16 @@ val router : route list -> handler
 
     Matching is case-sensitive and trailing-slash strict. A path that would
     match only if case or a trailing slash were ignored gets [404 Not Found].
-    The router itself does not redirect; use {!Dream.trailing_slash} for that.
+    The router itself does not redirect; use {!Dream.normalize_path} or
+    {!Dream.trailing_slash} for that.
+
+    The router matches percent-decoded segments and drops empty ones, so
+    ["/a//b"] matches ["/a/b"]. It does not resolve the dot-segments [.] and
+    [..], also when percent-encoded as [%2e]: ["/a/../c"] matches ["/a/:x/c"]
+    with [x] bound to [".."], and a [**] route passes them on to its handler.
+    {!Dream.static} rejects such paths itself. Any other [**] handler that
+    builds a file path must check for them, or the application can redirect them
+    away with {!Dream.normalize_path}.
 
     Routes are tried in the order given, and the first match handles the
     request, even if a later route is more specific. For [`HEAD], explicit
@@ -1589,7 +1598,51 @@ val trailing_slash :
     the matching canonical form (without or with the trailing slash,
     respectively).
 
+    The middleware must wrap the router, as in the example. In a {!Dream.scope},
+    it runs only for requests that already matched a route.
+
+    {!Dream.normalize_path} takes the same policies, and also removes
+    dot-segments and empty segments.
+
     Note: this middleware is subject to change. *)
+
+val normalize_path :
+  ?status:[< redirection] ->
+  ?trailing_slash:[`Strict | `Drop | `Append | `Redirect_drop | `Redirect_append] ->
+  middleware
+(** Middleware that redirects a request whose path is not normalized to the
+    normalized path:
+
+    - Dot-segments are removed, as in RFC 3986 §5.2.4, also when percent-encoded
+      as [%2e]: ["/a/./b"] and ["/a/x/../b"] redirect to ["/a/b"]. [..] does not
+      go above the root, so ["/../a"] redirects to ["/a"]. A final [.] or [..]
+      leaves a trailing slash: ["/a/b/.."] redirects to ["/a/"].
+    - Empty segments are removed: ["/a//b"] redirects to ["/a/b"].
+    - [~trailing_slash] applies a policy of {!Dream.trailing_slash}, and
+      defaults to [`Strict]. A request that also needs a [`Redirect_drop] or
+      [`Redirect_append] redirect gets a single redirect. With [`Drop] or
+      [`Append], the redirect keeps the trailing slash as requested, and the
+      policy rewrites the redirected request.
+
+    {[
+    let () =
+      Dream.run
+      @@ Dream.normalize_path ~trailing_slash:`Redirect_drop
+      @@ Dream.router [Dream.get "/widget" handler]
+    ]}
+
+    The middleware must wrap the router, as in the example. In a {!Dream.scope},
+    it runs only for requests that already matched a route.
+
+    The query string is kept. [~status] sets the redirect status. It defaults to
+    [`Moved_Permanently] ([301]); use [`Permanent_Redirect] ([308]) to preserve
+    the request method and body. The asterisk-form target [*] is passed on
+    unchanged. Inside a [**] route or under {!Dream.with_site_prefix}, the
+    middleware sees only the path after the prefix, so [..] does not go above
+    the prefix.
+
+    Without this middleware, [.] and [..] reach route parameters and [**]
+    handlers; see {!Dream.router}. *)
 
 (** {1 Static files} *)
 
