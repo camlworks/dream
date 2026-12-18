@@ -80,6 +80,13 @@ let request ?(method_ = `GET) routes target =
     in
     Printf.printf "%-32S -> %i%s\n" label n allow
 
+(* Whether creating a route with the pattern succeeds. *)
+let registers pattern =
+  try
+    ignore (Dream.get pattern (fun _ -> Dream.respond ""));
+    Printf.printf "%-32S accepted\n" pattern
+  with Failure message -> Printf.printf "%-32S %s\n" pattern message
+
 (* Origin: Go routing_tree_test.go, TestRoutingNodeMatch (L131-L178). Go's
    method-less pattern "/item/{user}" becomes a Dream.any route. *)
 let%expect_test _ =
@@ -524,3 +531,46 @@ let%expect_test _ =
 (* Upstream (path-to-regexp): "/route/" matches with test=route, since a
      trailing slash is allowed by default. No action: Dream matches trailing
      slashes strictly, by design (see Dream.router). *)
+
+(* Origin: httprouter tree_test.go, TestEmptyWildcardName (L300) and
+   TestTreeDoubleWildcard (L345); "/src/*filepath" from TestTreeWildcard
+   (L151) and "/src/*filepath/x" from TestTreeCatchAllConflict (L322). *)
+let%expect_test _ =
+  List.iter registers
+    [
+      "/user:";
+      "/user:/";
+      "/cmd/:/";
+      "/src/*";
+      "/:foo:bar";
+      "/:foo:bar/";
+      "/:foo*bar";
+      "/src/*filepath";
+      "/src/*filepath/x";
+    ];
+  [%expect
+    {|
+    "/user:"                         accepted
+    "/user:/"                        accepted
+    "/cmd/:/"                        Empty path parameter name in '/cmd/:/'
+    "/src/*"                         accepted
+    "/:foo:bar"                      accepted
+    "/:foo:bar/"                     accepted
+    "/:foo*bar"                      accepted
+    "/src/*filepath"                 Path wildcard must be just '**'
+    "/src/*filepath/x"               Path wildcard must be just '**' |}]
+(* Upstream (httprouter): every pattern here except "/src/*filepath" is
+   rejected. No action: Dream's wildcard is [**], so "/src/*filepath" is
+   rejected. "/user:", "/user:/" and "/src/*" are valid literals, since ':' and
+   '*' may appear in a path segment (RFC 3986 §3.3). The parameters named
+   "foo:bar" and "foo*bar" stay accepted so that applications registering them
+   keep working (#502). Dream.router documents these rules. *)
+
+(* Origin: not from an upstream suite; added for Dream. *)
+let%expect_test _ =
+  registers "/src/**/x";
+  request [get "/:foo:bar" ":foo:bar" ~params:["foo:bar"]] "/x";
+  [%expect
+    {|
+    "/src/**/x"                      Path wildcard must be last
+    "/x"                             -> :foo:bar foo:bar="x" |}]
