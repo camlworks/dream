@@ -2066,7 +2066,10 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
       {{:https://www.rfc-editor.org/rfc/rfc10025#section-4.2.1} RFC 10025
        §4.2.1}. Each pair is split at its first [=], so a value may contain [=].
       A pair without [=], or with an empty name, is ignored. Does not apply any
-      decoding to names and values. *)
+      decoding to names and values, and keeps the double quotes around a quoted
+      value: a user agent returns a value as it received it in [Set-Cookie:]
+      ({{:https://www.rfc-editor.org/rfc/rfc10025#section-4.2.2} RFC 10025
+        §4.2.2}). *)
 
   val to_set_cookie :
     ?expires:float ->
