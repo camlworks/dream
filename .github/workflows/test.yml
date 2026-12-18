@@ -30,7 +30,7 @@ jobs:
 
     runs-on: ${{matrix.os}}
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - uses: ocaml/setup-ocaml@v3
       with:
@@ -92,7 +92,7 @@ jobs:
   mirage:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - run: mkdir ../repo-copy
     - run: cp -r * ../repo-copy/
     - uses: ocaml/setup-ocaml@v3
