@@ -3,8 +3,6 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 (* Request-target test vectors adapted from Go net/url and from the examples in
    RFC 9112 section 3.2. Expectations record Dream's current behavior;
    "Upstream:" comments note where the source expects something different.
@@ -15,8 +13,6 @@
      https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/net/url/url_test.go
    - RFC 9112, HTTP/1.1, section 3.2
      https://www.rfc-editor.org/rfc/rfc9112#section-3.2 *)
-
-
 
 let split target =
   let path, query = Dream.split_target target in
@@ -35,7 +31,8 @@ let%expect_test _ =
   split "http://[fe80::1]/";
   split "foo.html";
   split "../dir/";
-  [%expect {|
+  [%expect
+    {|
     "http://foo.com/"                            -> "/" ""
     "http://foo.com/path"                        -> "/path" ""
     "/"                                          -> "/" ""
@@ -50,7 +47,8 @@ let%expect_test _ =
 (* Origin: Go net/url url_test.go, requritests (L1703). *)
 let%expect_test _ =
   split "/a b";
-  [%expect {|
+  [%expect
+    {|
     "/a b"                                       -> "/a%20b" "" |}]
 
 (* Origin: RFC 9112 sections 3.2.1, 3.2.2 and 3.2.4, the examples of the
@@ -60,7 +58,8 @@ let%expect_test _ =
   split "/where?q=now";
   split "http://www.example.org/pub/WWW/TheProject.html";
   split "*";
-  [%expect {|
+  [%expect
+    {|
     "/where?q=now"                               -> "/where" "q=now"
     "http://www.example.org/pub/WWW/TheProject.html" -> "/pub/WWW/TheProject.html" ""
     "*"                                          -> "*" "" |}]
@@ -83,7 +82,8 @@ let%expect_test _ =
   split "/?a=b;c=d";
   split "/%3F?x";
   split "/a;b?c";
-  [%expect {|
+  [%expect
+    {|
     "http://h/a//b?q#f"                          -> "/a//b" "q"
     "https://u@h:8080/p?q"                       -> "/p" "q"
     "/a?b?c"                                     -> "/a" "b?c"

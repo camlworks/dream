@@ -63,11 +63,13 @@ let%expect_test _ =
 (* Origin: Node test-querystring.js, qsUnescapeTestCases (L170-L181). *)
 let%expect_test _ =
   decode "there%2Qare%0-fake%escaped values in%%%%this%9Hstring";
-  decode "%20%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F%30%31%32%33%34%35%36%37";
+  decode
+    "%20%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F%30%31%32%33%34%35%36%37";
   decode "%%2a";
   decode "%2sf%2a";
   decode "%2%2af%2a";
-  [%expect {|
+  [%expect
+    {|
     "there%2Qare%0-fake%escaped values in%%%%this%9Hstring" -> "there%2Qare%0-fake%escaped values in%%%%this%9Hstring"
     "%20%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F%30%31%32%33%34%35%36%37" -> " !\"#$%&'()*+,-./01234567"
     "%%2a"                       -> "%*"
@@ -82,7 +84,8 @@ let%expect_test _ =
   decode "a%20";
   decode "a%2g";
   decode "a%%";
-  [%expect {|
+  [%expect
+    {|
     "%d3%f2Ug%1f6v%24%5e%98%cb%0d%ac%a2%2f%9d%eb%d8%a2%e6" -> "\211\242Ug\0316v$^\152\203\r\172\162/\157\235\216\162\230"
     "a%"                         -> "a%"
     "a%2"                        -> "a%2"
@@ -101,7 +104,8 @@ let%expect_test _ =
   decode "are+there+spaces...";
   decode "br%C3%BCckner_sapporo_20050930.doc";
   decode "%E6%BC%A2%E5%AD%97";
-  [%expect {|
+  [%expect
+    {|
     "%xab"                       -> "%xab"
     "%x"                         -> "%x"
     "%"                          -> "%"
@@ -116,7 +120,8 @@ let%expect_test _ =
   decode "%252F";
   decode "%G0";
   decode "%0";
-  [%expect {|
+  [%expect
+    {|
     "%00"                        -> "\000"
     "%252F"                      -> "%2F"
     "%G0"                        -> "%G0"
@@ -154,7 +159,8 @@ let%expect_test _ =
   encode "a\nb\rc";
   encode "\xff\xfe";
   encode ~international:false "\xff\xfe";
-  [%expect {|
+  [%expect
+    {|
     "%2A-._~"
     "%00"
     "a%0Ab%0Dc"

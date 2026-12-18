@@ -3,8 +3,6 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 (* HTML escaping vectors adapted from the round-trip strings of Go's
    src/html/escape_test.go, TestUnescapeEscape (BSD-3-Clause):
    https://github.com/golang/go/blob/5e9534e62225b2f58f3b4b3d410e63f29f6566f5/src/html/escape_test.go
@@ -12,10 +10,7 @@
    starts with an "Origin:" comment naming the upstream test and line it comes
    from, or saying that it was added for Dream. *)
 
-
-
-let escape s =
-  Printf.printf "%S\n" (Dream.html_escape s)
+let escape s = Printf.printf "%S\n" (Dream.html_escape s)
 
 (* Origin: Go html/escape_test.go, TestUnescapeEscape (L101-L111). *)
 let%expect_test _ =
@@ -30,7 +25,8 @@ let%expect_test _ =
   escape "&quot;&lt;&amp;&gt;&quot;";
   escape "3&5==1 && 0<1, \"0&lt;1\", a+acute=&aacute;";
   escape "The special characters are: <, >, &, ' and \"";
-  [%expect {|
+  [%expect
+    {|
     ""
     "abc def"
     "a &amp; b"
@@ -48,6 +44,6 @@ let%expect_test _ =
 let%expect_test _ =
   escape "`/\000";
   [%expect {| "`/\000" |}]
-  (* No action: Go's html.EscapeString escapes the same five characters as
+(* No action: Go's html.EscapeString escapes the same five characters as
      Dream.html_escape. '/' and '`' neither open a tag nor close a quoted
      attribute value. *)

@@ -1581,9 +1581,10 @@ module Make (Stack : Tcpip.Stack.V4V6) : sig
       Entity-tags are quoted strings, which may contain commas. A loader opts
       into this handling simply by setting those headers.
 
-      {!Dream.static} accepts [`GET] and [`HEAD] requests; other methods get
-      [404 Not Found]. The loader runs for both. For [`HEAD], its response body
-      is discarded.
+      {!Dream.static} accepts [`GET] and [`HEAD] requests, and runs the loader
+      for both. For [`HEAD], the loader's response body is discarded. Other
+      methods get [405 Method Not Allowed] with [Allow: GET, HEAD], whatever the
+      path.
 
       {!Dream.static} does not process [Range:] or [If-Range:]. A loader that
       ignores them gets the whole file sent: [200 OK], unless a precondition

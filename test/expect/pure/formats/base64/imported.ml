@@ -3,17 +3,12 @@
 
    Copyright 2021 Anton Bachin *)
 
-
-
 (* base64url test vectors from RFC 4648, mapped to the URL-safe alphabet
    without padding. Each test starts with an "Origin:" comment naming the
    section it comes from, or saying that it was added for Dream.
    https://www.rfc-editor.org/rfc/rfc4648 *)
 
-
-
-let encode s =
-  Printf.printf "%-24S -> %S\n" s (Dream.to_base64url s)
+let encode s = Printf.printf "%-24S -> %S\n" s (Dream.to_base64url s)
 
 let decode s =
   match Dream.from_base64url s with
@@ -33,7 +28,8 @@ let%expect_test _ =
   encode "\x14\xfb\x9c\x03\xd9\x7e";
   encode "\x14\xfb\x9c\x03\xd9";
   encode "\x14\xfb\x9c\x03";
-  [%expect {|
+  [%expect
+    {|
     ""                       -> ""
     "f"                      -> "Zg"
     "fo"                     -> "Zm8"
@@ -48,9 +44,20 @@ let%expect_test _ =
 (* Origin: RFC 4648 sections 10 and 9, decoded back. *)
 let%expect_test _ =
   List.iter decode
-    [""; "Zg"; "Zm8"; "Zm9v"; "Zm9vYg"; "Zm9vYmE"; "Zm9vYmFy"; "FPucA9l-";
-     "FPucA9k"; "FPucAw"];
-  [%expect {|
+    [
+      "";
+      "Zg";
+      "Zm8";
+      "Zm9v";
+      "Zm9vYg";
+      "Zm9vYmE";
+      "Zm9vYmFy";
+      "FPucA9l-";
+      "FPucA9k";
+      "FPucAw";
+    ];
+  [%expect
+    {|
     ""               -> Some ""
     "Zg"             -> Some "f"
     "Zm8"            -> Some "fo"
@@ -67,7 +74,7 @@ let%expect_test _ =
 let%expect_test _ =
   encode "\xfb\xff";
   decode "-_8";
-  [%expect {|
+  [%expect
+    {|
     "\251\255"               -> "-_8"
     "-_8"            -> Some "\251\255" |}]
-
